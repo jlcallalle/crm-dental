@@ -13,7 +13,7 @@ export default defineEventHandler(async event => {
     !credentialMatches(body.password, config.adminPassword)) {
     throw createError({ statusCode: 401, statusMessage: 'Usuario o contraseña incorrectos' })
   }
-  const session = await dentalSession(event)
+  const session = await dentalSession(event, body.remember !== false)
   await session.clear()
   await session.update({ username: config.adminUsername })
   return { user: config.adminUsername }

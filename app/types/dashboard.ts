@@ -1,3 +1,5 @@
+import type { ClinicalRecord } from './clinical'
+
 export type AppointmentStatus = 'programado' | 'confirmada' | 'asistio' | 'cancelada' | 'no_asistio'
 
 export type PatientStatus = 'activo' | 'alta' | 'consulta' | 'en proceso' | 'evaluacion' | 'inactivo'
@@ -27,6 +29,14 @@ export interface Patient {
   occupation?: string
   painScore?: number
   createdAt?: string
+  documentType?: 'DNI' | 'CE' | 'Pasaporte' | 'Otro'
+  civilStatus?: string
+  landline?: string
+  origin?: string
+  familyHistory?: string
+  medicationAllergy?: 'unknown' | 'yes' | 'no'
+  allergyDetails?: string
+  clinicalRecord?: ClinicalRecord
 }
 
 export interface Appointment {

@@ -5,7 +5,7 @@ import type { H3Event } from 'h3'
 // Stable for this server process; deployments can configure NUXT_SESSION_PASSWORD.
 const temporarySecret = randomBytes(32).toString('hex')
 
-export function dentalSession(event: H3Event) {
+export function dentalSession(event: H3Event, remember = true) {
   const config = useRuntimeConfig(event)
   return useSession<{ username: string }>(event, {
     name: 'crm-dental-session',
@@ -16,7 +16,8 @@ export function dentalSession(event: H3Event) {
       httpOnly: true,
       sameSite: 'lax',
       secure: getRequestURL(event).protocol === 'https:',
-      path: '/'
+      path: '/',
+      ...(remember ? {} : { expires: undefined })
     }
   })
 }

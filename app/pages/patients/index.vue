@@ -116,14 +116,14 @@ function downloadReport() {
               </tr></thead>
               <tbody>
                 <tr v-for="patient in visiblePatients" :key="patient.id">
-                  <td>{{ patient.name }}</td>
+                  <td><NuxtLink :to="`/patients/${patient.id}`" :aria-label="`Historia clínica de ${patient.name}`" class="fw-medium">{{ patient.name }}</NuxtLink></td>
                   <td class="diagnosis-cell" :title="patient.diagnosis">{{ patient.diagnosis || '—' }}</td>
                   <td>{{ formatDate(admissionDate(patient), { day: '2-digit', month: '2-digit', year: 'numeric' }) }}</td>
                   <td>{{ age(patient) }}</td>
                   <td><span class="sessions-count-badge">{{ appointmentCount(patient.id) }}</span></td>
                   <td>{{ patient.dni || '—' }}</td><td>{{ patient.phone || '—' }}</td>
                   <td><div class="patient-status-select-wrap" :class="statusInfo(patient.status).className"><select class="patient-status-select" :value="patient.status ?? 'activo'" :aria-label="`Estado de ${patient.name}`" @change="changeStatus(patient, $event)"><option v-for="status in patientStatuses" :key="status.value" :value="status.value" :selected="(patient.status ?? 'activo') === status.value">{{ status.label }}</option></select><i class="bx bx-chevron-down" aria-hidden="true" /></div></td>
-                  <td class="text-end"><button class="btn btn-sm action-menu-toggle" type="button" :aria-label="`Ver datos de ${patient.name}`" title="Ver datos del paciente" @click="selectedPatient = patient"><i class="mdi mdi-dots-horizontal" aria-hidden="true" /></button></td>
+                  <td class="text-end"><NuxtLink :to="`/patients/${patient.id}`" class="btn btn-sm btn-light me-1" :aria-label="`Abrir historia clínica de ${patient.name}`" title="Historia clínica"><i class="bx bx-file" aria-hidden="true" /></NuxtLink><button class="btn btn-sm action-menu-toggle" type="button" :aria-label="`Ver datos de ${patient.name}`" title="Ver datos del paciente" @click="selectedPatient = patient"><i class="mdi mdi-dots-horizontal" aria-hidden="true" /></button></td>
                 </tr>
                 <tr v-if="!matches.length"><td colspan="9" class="text-center py-5 text-muted">No se encontraron pacientes con estos filtros.</td></tr>
               </tbody>

@@ -33,6 +33,7 @@ Las credenciales se validan en el servidor. La sesión usa una cookie cifrada Ht
 - `/login`: inicio de sesión.
 - `/patients`: listado y búsqueda de pacientes.
 - `/patients/create`: registro de pacientes; al guardar vuelve a `/patients`.
+- `/patients/:id`: historia clínica estomatológica del paciente, accesible desde su nombre en el listado.
 - `/appointments`: listado de citas con filtros.
 - `/appointments/create`: registro de citas; al guardar vuelve a `/appointments`.
 - `/calendar`: agenda filtrada por día.
@@ -40,6 +41,12 @@ Las credenciales se validan en el servidor. La sesión usa una cookie cifrada Ht
 El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `/?panel=patients`, `/?panel=patient` y `/?panel=appointment` redirigen a sus rutas actuales. La selección de fecha y horario desde el dashboard se comparte con el formulario de citas durante la navegación.
 
 ## Organización
+
+La historia clínica adapta la ficha física suministrada: afiliación, antecedentes personales y familiares, alergias a medicamentos, examen extraoral e intraoral, diagnóstico, plan de tratamiento, observaciones, odontograma de 52 piezas, presupuesto de servicios y evolución con profesional, abono y saldo en soles. Las firmas se identifican como pendientes de realizar en el formato físico; no se generan firmas electrónicas. El odontograma es esquemático, registra una condición por pieza con superficies y notas, y presenta su propia leyenda de colores.
+
+Los cambios de la historia se confirman con **Guardar historia clínica**; los datos de afiliación tienen su propio botón de guardado. No hay base de datos clínica: al recargar se restablecen los datos de demostración, incluidos los pacientes nuevos. Los costos se ingresan manualmente. Los saldos se recalculan en orden cronológico sobre el presupuesto actual; no constituyen un libro contable histórico.
+
+Ejecuta `npm run test:clinical` para verificar cálculos, edades y numeración del odontograma. Con Nuxt en ejecución, `node --test tests/auth.integration.test.mjs` verifica el acceso a rutas protegidas.
 
 - `app/layouts/default.vue`: estructura principal y comportamiento del menú móvil.
 - `app/components/`: encabezado, navegación, indicadores y diálogo reutilizable.

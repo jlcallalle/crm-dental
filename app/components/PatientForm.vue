@@ -1,48 +1,71 @@
 <script setup lang="ts">
 import { patientStatuses } from '~/types/dashboard'
-import type { PatientStatus } from '~/types/dashboard'
+import type { Patient, PatientStatus } from '~/types/dashboard'
+import { createClinicalRecord, patientAge } from '~/utils/clinical'
+const props = defineProps<{ patient?: Patient }>()
+const emit = defineEmits<{ saved: [patient: Patient] }>()
 const { today, patients } = useDentalDashboard()
 const patientForm = reactive({
   name: '', birthday: '', dni: '', phone: '', email: '', status: 'consulta' as PatientStatus,
   address: '', referralSource: 'unspecified', diagnosis: '', diagnosisDetail: '',
-  history: '', occupation: '', painScore: 0
+  history: '', occupation: '', painScore: 0,
+  documentType: 'DNI' as NonNullable<Patient['documentType']>, civilStatus: '', landline: '',
+  origin: '', familyHistory: '', medicationAllergy: 'unknown' as NonNullable<Patient['medicationAllergy']>, allergyDetails: ''
 })
+if (props.patient) {
+  for (const key of Object.keys(patientForm) as (keyof typeof patientForm)[]) {
+    const value = props.patient[key]
+    if (value !== undefined) Object.assign(patientForm, { [key]: value })
+  }
+}
+const age = computed(() => patientAge(patientForm.birthday, today.value))
 const formError = ref('')
 function createPatient() {
   formError.value = ''
   const name = patientForm.name.trim()
   if (name.length < 2) { formError.value = 'Ingresa el nombre completo del paciente.'; return }
   const dni = patientForm.dni.trim()
-  if (dni && !/^\d{8}$/.test(dni)) { formError.value = 'El DNI debe tener 8 dígitos.'; return }
-  if (dni && patients.value.some(patient => patient.dni === dni)) { formError.value = 'Ya existe un paciente con ese DNI.'; return }
+  if (dni && patientForm.documentType === 'DNI' && !/^\d{8}$/.test(dni)) { formError.value = 'El DNI debe tener 8 dígitos.'; return }
+  if (dni && patients.value.some(patient => patient.id !== props.patient?.id && patient.dni === dni && (patient.documentType ?? 'DNI') === patientForm.documentType)) { formError.value = 'Ya existe un paciente con ese documento.'; return }
   if (!patientForm.birthday || patientForm.birthday > today.value) { formError.value = 'Ingresa una fecha de nacimiento válida.'; return }
-  patients.value.push({
+  if (patientForm.medicationAllergy === 'yes' && !patientForm.allergyDetails.trim()) { formError.value = 'Indica a qué medicamento es alérgico el paciente.'; return }
+  const saved: Patient = {
+    ...props.patient,
     ...patientForm, name, dni,
+    allergyDetails: patientForm.medicationAllergy === 'yes' ? patientForm.allergyDetails.trim() : '',
     phone: patientForm.phone.trim(), email: patientForm.email.trim(),
     diagnosis: patientForm.diagnosis.trim(),
-    createdAt: today.value,
-    id: Math.max(0, ...patients.value.map(item => item.id)) + 1
-  })
-  navigateTo('/patients')
+    createdAt: props.patient?.createdAt ?? today.value,
+    id: props.patient?.id ?? Math.max(0, ...patients.value.map(item => item.id)) + 1
+  }
+  if (!saved.clinicalRecord) saved.clinicalRecord = createClinicalRecord(today.value, saved)
+  saved.clinicalRecord.diagnosis = saved.diagnosis ?? ''
+  saved.clinicalRecord.diagnosisDetail = saved.diagnosisDetail ?? ''
+  const index = patients.value.findIndex(patient => patient.id === saved.id)
+  if (index >= 0) patients.value[index] = saved
+  else patients.value.push(saved)
+  emit('saved', saved)
+  if (!props.patient) navigateTo('/patients')
 }
 </script>
 
 <template>
   <form @submit.prevent="createPatient">
+    <h3 class="font-size-15 mb-3">Datos de afiliación</h3>
     <div class="mb-3">
       <label class="form-label" for="patient-name">Nombre completo <span class="text-danger" aria-hidden="true">*</span></label>
       <input id="patient-name" v-model="patientForm.name" class="form-control" required minlength="2" maxlength="100" autocomplete="name" />
     </div>
     <div class="row">
-      <div class="col-md-6 mb-3">
-        <label class="form-label" for="patient-dni">DNI</label>
-        <div class="input-group">
-          <input id="patient-dni" v-model="patientForm.dni" class="form-control" inputmode="numeric" pattern="[0-9]{8}" maxlength="8" aria-describedby="dni-help" />
-          <button class="btn btn-outline-secondary" type="button" disabled title="Consulta de DNI pendiente de integración">Buscar</button>
-        </div>
-        <small id="dni-help" class="text-muted">8 dígitos. La búsqueda automática aún no está disponible.</small>
+      <div class="col-md-4 mb-3">
+        <label class="form-label" for="patient-document-type">Tipo de documento</label>
+        <select id="patient-document-type" v-model="patientForm.documentType" class="form-select"><option>DNI</option><option>CE</option><option>Pasaporte</option><option>Otro</option></select>
       </div>
-      <div class="col-md-6 mb-3">
+      <div class="col-md-4 mb-3">
+        <label class="form-label" for="patient-dni">Documento de identidad</label>
+        <input id="patient-dni" v-model="patientForm.dni" class="form-control" :inputmode="patientForm.documentType === 'DNI' ? 'numeric' : 'text'" :pattern="patientForm.documentType === 'DNI' ? '[0-9]{8}' : undefined" :maxlength="patientForm.documentType === 'DNI' ? 8 : 20" />
+      </div>
+      <div class="col-md-4 mb-3">
         <label class="form-label" for="patient-phone">Celular</label>
         <input id="patient-phone" v-model="patientForm.phone" class="form-control" type="tel" autocomplete="tel" maxlength="20" />
       </div>
@@ -54,7 +77,13 @@ function createPatient() {
     <div class="mb-3">
       <label class="form-label" for="birthday">Fecha de nacimiento <span class="text-danger" aria-hidden="true">*</span></label>
       <input id="birthday" v-model="patientForm.birthday" class="form-control" type="date" required :max="today" />
+      <small v-if="age !== null" class="text-muted">Edad: {{ age }} años</small>
     </div>
+    <div class="row">
+      <div class="col-md-6 mb-3"><label for="patient-civil-status" class="form-label">Estado civil</label><select id="patient-civil-status" v-model="patientForm.civilStatus" class="form-select"><option value="">No registrado</option><option>Soltero/a</option><option>Casado/a</option><option>Conviviente</option><option>Divorciado/a</option><option>Viudo/a</option><option>Otro</option></select></div>
+      <div class="col-md-6 mb-3"><label for="patient-landline" class="form-label">Teléfono fijo</label><input id="patient-landline" v-model="patientForm.landline" class="form-control" type="tel" maxlength="20" /></div>
+    </div>
+    <div class="mb-3"><label for="patient-origin" class="form-label">Lugar de procedencia</label><input id="patient-origin" v-model="patientForm.origin" class="form-control" maxlength="150" /></div>
     <div class="mb-3">
       <label class="form-label" for="patient-status">Estado</label>
       <select id="patient-status" v-model="patientForm.status" class="form-select">
@@ -84,9 +113,19 @@ function createPatient() {
       <textarea id="diagnosis-detail" v-model="patientForm.diagnosisDetail" class="form-control" rows="4" maxlength="3000" placeholder="Descripción y observaciones del diagnóstico (opcional)" />
     </div>
     <div class="mb-3">
-      <label for="patient-history" class="form-label">Antecedentes</label>
+      <label for="patient-history" class="form-label">Antecedentes patológicos personales</label>
       <textarea id="patient-history" v-model="patientForm.history" class="form-control" rows="3" maxlength="3000" />
     </div>
+    <div class="mb-3"><label for="patient-family-history" class="form-label">Antecedentes patológicos familiares</label><textarea id="patient-family-history" v-model="patientForm.familyHistory" class="form-control" rows="3" maxlength="3000" /></div>
+    <fieldset class="mb-3">
+      <legend class="form-label font-size-13">¿Es alérgico a algún medicamento?</legend>
+      <div class="d-flex gap-3 flex-wrap">
+        <label class="form-check"><input v-model="patientForm.medicationAllergy" class="form-check-input" type="radio" value="unknown" name="medication-allergy" /> No registrado</label>
+        <label class="form-check"><input v-model="patientForm.medicationAllergy" class="form-check-input" type="radio" value="no" name="medication-allergy" /> No</label>
+        <label class="form-check"><input v-model="patientForm.medicationAllergy" class="form-check-input" type="radio" value="yes" name="medication-allergy" /> Sí</label>
+      </div>
+      <div v-if="patientForm.medicationAllergy === 'yes'" class="mt-2"><label for="patient-allergies" class="form-label">¿A qué medicamento?</label><input id="patient-allergies" v-model="patientForm.allergyDetails" class="form-control" required maxlength="500" /></div>
+    </fieldset>
     <div class="mb-3">
       <label for="patient-occupation" class="form-label">Ocupación</label>
       <input id="patient-occupation" v-model="patientForm.occupation" class="form-control" maxlength="100" />
@@ -98,7 +137,7 @@ function createPatient() {
     </div>
     <p v-if="formError" class="text-danger" role="alert">{{ formError }}</p>
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-primary waves-effect waves-light">Guardar paciente</button>
+      <button type="submit" class="btn btn-primary waves-effect waves-light">{{ patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>
       <NuxtLink to="/patients" class="btn btn-light waves-effect">Volver</NuxtLink>
     </div>
   </form>

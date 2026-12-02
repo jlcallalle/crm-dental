@@ -12,7 +12,7 @@ const signIn = (body = credentials, headers = {}) => request('/api/auth/login', 
 })
 
 test('private pages redirect to login and forged cookies do not authenticate', async () => {
-  for (const path of ['/', '/patients', '/patients/create', '/appointments', '/calendar']) {
+  for (const path of ['/', '/patients', '/patients/create', '/patients/1', '/appointments', '/calendar']) {
     const response = await request(path)
     assert.equal(response.status, 302, path)
     assert.equal(response.headers.get('location'), '/login', path)
@@ -26,6 +26,15 @@ test('invalid credentials and foreign origins are rejected', async () => {
   assert.equal((await signIn({ username: 'another-user', password: '54123' })).status, 401)
   assert.equal((await signIn({}, {})).status, 401)
   assert.equal((await signIn(credentials, { origin: 'https://foreign.example' })).status, 403)
+})
+
+test('remember session can be disabled without losing authentication', async () => {
+  const response = await signIn({ ...credentials, remember: false })
+  assert.equal(response.status, 200)
+  const cookie = response.headers.getSetCookie().find(value => value.startsWith('crm-dental-session=') && !value.startsWith('crm-dental-session=;'))
+  assert.ok(cookie)
+  assert.doesNotMatch(cookie, /Expires=|Max-Age=/i)
+  assert.deepEqual(await (await request('/api/auth/session', { headers: { cookie: cookie.split(';')[0] } })).json(), { user: 'admin' })
 })
 
 test('login creates an HttpOnly session, opens dashboard, and logout removes access', async () => {
