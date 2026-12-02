@@ -2,6 +2,11 @@
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  runtimeConfig: {
+    adminUsername: 'admin',
+    adminPassword: '54123',
+    sessionPassword: ''
+  },
   css: [
     '~/assets/theme/css/bootstrap.min.css',
     '~/assets/theme/css/icons.min.css',

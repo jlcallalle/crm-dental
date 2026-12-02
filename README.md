@@ -19,11 +19,18 @@ Abre http://localhost:3000. Para producción, ejecuta `npm run build` y `npm run
 - Cumpleaños próximos y horarios disponibles de lunes a sábado.
 - Menú lateral adaptable a escritorio y móvil; diálogos accesibles con cierre mediante Escape.
 
-Los datos son ficticios. El estado se comparte mediante `useState` durante la navegación y se reinicia al recargar. No hay backend, autenticación ni almacenamiento permanente. La disponibilidad corresponde a una agenda única de la clínica con citas de una hora y pausa de 12:00 a 14:00.
+Los datos son ficticios. El estado se comparte mediante `useState` durante la navegación y se reinicia al recargar. Los datos clínicos no tienen almacenamiento permanente. La disponibilidad corresponde a una agenda única de la clínica con citas de una hora y pausa de 12:00 a 14:00.
+
+## Acceso
+
+Abre `/login` e ingresa con el usuario `admin` y la contraseña `54123`. Al iniciar sesión se abre el dashboard. Todas las páginas del CRM requieren sesión; el menú del usuario permite cerrarla.
+
+Las credenciales se validan en el servidor. La sesión usa una cookie cifrada HttpOnly de ocho horas. Puedes cambiar las credenciales con `NUXT_ADMIN_USERNAME` y `NUXT_ADMIN_PASSWORD`. Configura `NUXT_SESSION_PASSWORD` con un secreto aleatorio de al menos 32 caracteres para conservar las sesiones entre reinicios o compartirlas entre instancias; sin configurarlo se genera un secreto temporal al iniciar el servidor. Usa HTTPS en el despliegue para que la cookie sea Secure.
 
 ## Rutas de los módulos
 
 - `/`: dashboard.
+- `/login`: inicio de sesión.
 - `/patients`: listado y búsqueda de pacientes.
 - `/patients/create`: registro de pacientes; al guardar vuelve a `/patients`.
 - `/appointments`: listado de citas con filtros.

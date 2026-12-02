@@ -4,6 +4,21 @@ defineEmits<{ 'toggle-sidebar': [] }>()
 const dropdown = ref<HTMLElement>()
 const trigger = ref<HTMLButtonElement>()
 const open = ref(false)
+const signingOut = ref(false)
+const logoutError = ref('')
+async function logout() {
+  signingOut.value = true
+  logoutError.value = ''
+  try {
+    await $fetch('/api/auth/logout', { method: 'POST' })
+    clearNuxtState(key => key.startsWith('dental-') || key === 'appointment-draft')
+    await navigateTo('/login', { replace: true })
+  } catch {
+    logoutError.value = 'No se pudo cerrar sesión. Inténtalo nuevamente.'
+  } finally {
+    signingOut.value = false
+  }
+}
 function close() { open.value = false; trigger.value?.focus() }
 onMounted(() => {
   const outside = (event: Event) => { if (!dropdown.value?.contains(event.target as Node)) open.value = false }
@@ -37,8 +52,8 @@ onMounted(() => {
         <div v-if="open" id="page-header-user-menu" class="dropdown-menu dropdown-menu-end show" aria-labelledby="page-header-user-dropdown">
           <div class="dropdown-item-text"><strong>Administrador</strong><br /><small class="text-muted">Clínica dental · Demostración</small></div>
           <div class="dropdown-divider" />
-          <div class="dropdown-item-text text-muted small">La autenticación estará disponible al conectar el sistema.</div>
-          <button type="button" class="dropdown-item" @click="close()">Cerrar menú</button>
+          <p v-if="logoutError" class="dropdown-item-text text-danger small" role="alert">{{ logoutError }}</p>
+          <button type="button" class="dropdown-item text-danger" :disabled="signingOut" @click="logout"><i class="bx bx-power-off me-2" aria-hidden="true" />{{ signingOut ? 'Cerrando sesión…' : 'Cerrar sesión' }}</button>
         </div>
       </div>
     </div>
