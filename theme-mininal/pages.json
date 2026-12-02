@@ -1,0 +1,38 @@
+[
+  {
+    "route": "/",
+    "html": "index.html",
+    "source": "app/pages/index.vue",
+    "title": "Home"
+  },
+  {
+    "route": "/patients",
+    "html": "patients/index.html",
+    "source": "app/pages/patients/index.vue",
+    "title": "Listado de pacientes"
+  },
+  {
+    "route": "/patients/create",
+    "html": "patients/create/index.html",
+    "source": "app/pages/patients/create.vue",
+    "title": "Nuevo paciente"
+  },
+  {
+    "route": "/appointments",
+    "html": "appointments/index.html",
+    "source": "app/pages/appointments/index.vue",
+    "title": "Listado de citas"
+  },
+  {
+    "route": "/appointments/create",
+    "html": "appointments/create/index.html",
+    "source": "app/pages/appointments/create.vue",
+    "title": "Nueva cita"
+  },
+  {
+    "route": "/calendar",
+    "html": "calendar/index.html",
+    "source": "app/pages/calendar/index.vue",
+    "title": "Calendario"
+  }
+]

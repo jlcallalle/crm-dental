@@ -1,0 +1,78 @@
+
+.therapyflex-logo-lg[data-v-52c4fe9b] {
+  width: 132px;
+  height: 56px;
+  object-fit: contain;
+}
+.therapyflex-logo-sm[data-v-52c4fe9b] {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+#sidebar-menu .sidebar-toggle-link[data-v-52c4fe9b] {
+  position: relative;
+}
+#sidebar-menu .sidebar-submenu[data-v-52c4fe9b] {
+  display: none;
+  height: auto;
+  margin: 0;
+  padding: 0 0 8px 44px;
+  overflow: visible;
+}
+#sidebar-menu .sidebar-submenu.sidebar-submenu-open[data-v-52c4fe9b] {
+  display: block;
+}
+#sidebar-menu .sidebar-submenu li a[data-v-52c4fe9b] {
+  display: block;
+  min-height: 28px;
+  padding: 6px 12px;
+  line-height: 1.35;
+  white-space: normal;
+}
+#sidebar-menu li.mm-active > .sidebar-toggle-link[data-v-52c4fe9b] {
+  color: #fff;
+}
+/* Keep the expanded menu unchanged; submenu icons are for the compact rail. */
+#sidebar-menu .sidebar-submenu-icon[data-v-52c4fe9b] {
+  display: none;
+}
+@media (min-width: 992px) {
+body.vertical-collpsed .vertical-menu[data-v-52c4fe9b] {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu a span[data-v-52c4fe9b],
+  body.vertical-collpsed .vertical-menu #sidebar-menu .menu-title[data-v-52c4fe9b],
+  body.vertical-collpsed .vertical-menu #sidebar-menu .has-arrow[data-v-52c4fe9b]::after {
+    display: none !important;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu a[data-v-52c4fe9b] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 70px;
+    min-height: 44px;
+    padding: 12px 0;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu a i[data-v-52c4fe9b] {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 1.45rem;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu[data-v-52c4fe9b] {
+    display: none;
+    position: static;
+    width: 70px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu-open[data-v-52c4fe9b] {
+    display: block;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu a i[data-v-52c4fe9b] {
+    font-size: 1.15rem;
+}
+}

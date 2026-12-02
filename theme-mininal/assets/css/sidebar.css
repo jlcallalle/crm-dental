@@ -1,0 +1,27 @@
+/* Keep navigation usable when its content exceeds the viewport. */
+.vertical-menu {
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#page-header-user-menu {
+  top: 100%;
+  right: 0;
+  left: auto;
+}
+
+@media (min-width: 992px) {
+  /* Match the controller's breakpoint, including exactly 992px. */
+  .vertical-menu {
+    display: block;
+  }
+}
+
+@media (max-width: 991.98px) {
+  body.sidebar-enable .rightbar-overlay {
+    display: block;
+    position: fixed;
+    z-index: 1000;
+    top: 70px;
+  }
+}
