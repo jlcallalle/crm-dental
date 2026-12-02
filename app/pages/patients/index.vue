@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { formatDate } from '~/composables/useDentalDashboard'
+import { patientStatuses } from '~/types/dashboard'
+import type { Patient, PatientStatus } from '~/types/dashboard'
+
+useHead({ title: 'Pacientes | CRM Dental' })
+const { today, patients, appointments } = useDentalDashboard()
+const search = ref('')
+const diagnosisFilter = ref('')
+const monthFilter = ref('')
+const statusFilter = ref('')
+const pageSize = ref(20)
+const page = ref(1)
+const sortKey = ref('createdAt')
+const ascending = ref(false)
+const selectedPatient = ref<Patient | null>(null)
+const notice = ref('')
+const columns = [
+  { key: 'name', label: 'Nombre' }, { key: 'diagnosis', label: 'Diagnóstico' },
+  { key: 'createdAt', label: 'Fecha ingreso' }, { key: 'age', label: 'Edad' },
+  { key: 'appointments', label: 'Citas' }, { key: 'dni', label: 'DNI' },
+  { key: 'phone', label: 'Celular' }, { key: 'status', label: 'Estado' }
+]
+const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim()
+function age(patient: Patient) {
+  const years = Number(today.value.slice(0, 4)) - Number(patient.birthday.slice(0, 4))
+  return years - (today.value.slice(5) < patient.birthday.slice(5) ? 1 : 0)
+}
+const appointmentCount = (id: number) => appointments.value.filter(item => item.patientId === id).length
+const statusInfo = (value?: PatientStatus) => patientStatuses.find(status => status.value === (value ?? 'activo'))!
+const admissionDate = (patient: Patient) => patient.createdAt ?? today.value
+const months = computed(() => [...new Set(patients.value.map(patient => admissionDate(patient).slice(0, 7)))].sort().reverse())
+function sortValue(patient: Patient): string | number {
+  if (sortKey.value === 'age') return age(patient)
+  if (sortKey.value === 'appointments') return appointmentCount(patient.id)
+  if (sortKey.value === 'createdAt') return admissionDate(patient)
+  if (sortKey.value === 'status') return statusInfo(patient.status).label
+  return String(patient[sortKey.value as keyof Patient] ?? '')
+}
+const matches = computed(() => patients.value.filter(patient =>
+  normalize(patient.name).includes(normalize(search.value)) &&
+  normalize(patient.diagnosis ?? '').includes(normalize(diagnosisFilter.value)) &&
+  (!monthFilter.value || admissionDate(patient).startsWith(monthFilter.value)) &&
+  (!statusFilter.value || (patient.status ?? 'activo') === statusFilter.value)
+).sort((a, b) => {
+  const left = sortValue(a), right = sortValue(b)
+  const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left).localeCompare(String(right), 'es', { numeric: true })
+  return ascending.value ? result : -result
+}))
+const pageCount = computed(() => Math.max(1, Math.ceil(matches.value.length / pageSize.value)))
+const visiblePatients = computed(() => matches.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
+const rangeStart = computed(() => matches.value.length ? (page.value - 1) * pageSize.value + 1 : 0)
+watch([search, diagnosisFilter, monthFilter, statusFilter, pageSize], () => { page.value = 1 })
+watch(pageCount, count => { page.value = Math.min(page.value, count) })
+function sortBy(key: string) {
+  ascending.value = sortKey.value === key ? !ascending.value : true
+  sortKey.value = key
+  page.value = 1
+}
+function changeStatus(patient: Patient, event: Event) {
+  patient.status = (event.target as HTMLSelectElement).value as PatientStatus
+  notice.value = `Estado de ${patient.name}: ${statusInfo(patient.status).label}.`
+}
+function downloadReport() {
+  // Quote all CSV cells and neutralize spreadsheet formulas in user-entered text.
+  const cell = (value: unknown) => {
+    const text = String(value ?? '')
+    return `"${(/^[\s]*[=+@-]/.test(text) ? "'" + text : text).replaceAll('"', '""')}"`
+  }
+  const rows = matches.value.map(patient => [patient.name, patient.diagnosis, admissionDate(patient), age(patient), appointmentCount(patient.id), patient.dni, patient.phone, statusInfo(patient.status).label])
+  const csv = [columns.map(column => column.label), ...rows].map(row => row.map(cell).join(';')).join('\r\n')
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8;' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `pacientes-${today.value}.csv`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+</script>
+
+<template>
+  <div class="patients-page">
+    <div class="page-title-box"><h1 class="mb-0 font-size-18">Pacientes</h1></div>
+    <div class="row"><div class="col-12">
+      <section class="card" aria-labelledby="patients-title">
+        <div class="card-body">
+          <div class="patients-page-heading d-flex align-items-center justify-content-between mb-3 gap-3">
+            <div class="patients-heading">
+              <div class="patients-title-row">
+                <h2 id="patients-title" class="card-title mb-0">Pacientes</h2>
+                <span class="count-pill" aria-label="Total de pacientes">{{ patients.length }}</span>
+                <span class="count-pill" aria-label="Pacientes filtrados del total">{{ matches.length }}/{{ patients.length }}</span>
+              </div>
+              <p>Gestión y seguimiento de pacientes</p>
+            </div>
+            <div class="patients-header-actions">
+              <button type="button" class="btn report-patients-button" :disabled="!matches.length" @click="downloadReport"><i class="bx bx-download" aria-hidden="true" /> Descargar reporte</button>
+              <NuxtLink class="btn btn-dark add-patient-button" to="/patients/create"><i class="bx bx-plus me-1" aria-hidden="true" />Nuevo paciente</NuxtLink>
+            </div>
+          </div>
+          <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
+          <div class="patients-filters mb-3" role="search" aria-label="Filtros de pacientes">
+            <div class="patients-search"><i class="bx bx-search" aria-hidden="true" /><input v-model="search" type="search" class="form-control" placeholder="Buscar por nombre..." aria-label="Buscar por nombre" /></div>
+            <div class="patients-search"><i class="bx bx-search-alt" aria-hidden="true" /><input v-model="diagnosisFilter" type="search" class="form-control" placeholder="Buscar por diagnóstico..." aria-label="Buscar por diagnóstico" /></div>
+            <div class="month-filter"><i class="bx bx-calendar" aria-hidden="true" /><select v-model="monthFilter" class="form-select" aria-label="Mes de ingreso"><option value="">Todos los meses</option><option v-for="month in months" :key="month" :value="month">{{ formatDate(`${month}-01`, { month: 'long', year: 'numeric' }) }}</option></select></div>
+            <div class="status-filter"><i class="bx bx-filter-alt" aria-hidden="true" /><select v-model="statusFilter" class="form-select" aria-label="Filtrar por estado"><option value="">Todos los estados</option><option v-for="status in patientStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select></div>
+          </div>
+          <div class="table-responsive patients-table-shell" role="region" aria-label="Tabla de pacientes, desplazamiento horizontal" tabindex="0">
+            <table class="table align-middle table-nowrap mb-0 patients-table">
+              <caption class="visually-hidden">Listado de pacientes y su estado</caption>
+              <thead><tr>
+                <th v-for="column in columns" :key="column.key" scope="col" :aria-sort="sortKey === column.key ? (ascending ? 'ascending' : 'descending') : 'none'">
+                  <button type="button" class="sort-button" @click="sortBy(column.key)">{{ column.label }}<i :class="sortKey === column.key ? (ascending ? 'bx bx-sort-up' : 'bx bx-sort-down') : 'bx bx-sort-alt-2'" aria-hidden="true" /></button>
+                </th>
+                <th scope="col" class="text-end">Acción</th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="patient in visiblePatients" :key="patient.id">
+                  <td>{{ patient.name }}</td>
+                  <td class="diagnosis-cell" :title="patient.diagnosis">{{ patient.diagnosis || '—' }}</td>
+                  <td>{{ formatDate(admissionDate(patient), { day: '2-digit', month: '2-digit', year: 'numeric' }) }}</td>
+                  <td>{{ age(patient) }}</td>
+                  <td><span class="sessions-count-badge">{{ appointmentCount(patient.id) }}</span></td>
+                  <td>{{ patient.dni || '—' }}</td><td>{{ patient.phone || '—' }}</td>
+                  <td><div class="patient-status-select-wrap" :class="statusInfo(patient.status).className"><select class="patient-status-select" :value="patient.status ?? 'activo'" :aria-label="`Estado de ${patient.name}`" @change="changeStatus(patient, $event)"><option v-for="status in patientStatuses" :key="status.value" :value="status.value" :selected="(patient.status ?? 'activo') === status.value">{{ status.label }}</option></select><i class="bx bx-chevron-down" aria-hidden="true" /></div></td>
+                  <td class="text-end"><button class="btn btn-sm action-menu-toggle" type="button" :aria-label="`Ver datos de ${patient.name}`" title="Ver datos del paciente" @click="selectedPatient = patient"><i class="mdi mdi-dots-horizontal" aria-hidden="true" /></button></td>
+                </tr>
+                <tr v-if="!matches.length"><td colspan="9" class="text-center py-5 text-muted">No se encontraron pacientes con estos filtros.</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination-footer">
+            <div class="page-size-control"><label for="page-size">Mostrar</label><select id="page-size" v-model.number="pageSize" class="form-select form-select-sm"><option :value="20">20</option><option :value="50">50</option></select><span>registros</span></div>
+            <div class="pagination-summary" aria-live="polite">Mostrando {{ rangeStart }} a {{ Math.min(page * pageSize, matches.length) }} de {{ matches.length }}</div>
+            <nav class="pagination-actions" aria-label="Paginación de pacientes"><button type="button" class="btn btn-sm btn-outline-secondary" :disabled="page <= 1" @click="page--">Anterior</button><span>Página {{ page }} de {{ pageCount }}</span><button type="button" class="btn btn-sm btn-outline-secondary" :disabled="page >= pageCount" @click="page++">Siguiente</button></nav>
+          </div>
+        </div>
+      </section>
+      <p class="demo-note">Datos de demostración. Los cambios se mantienen al navegar y se reinician al recargar.</p>
+    </div></div>
+    <DentalDialog v-if="selectedPatient" :title="selectedPatient.name" @close="selectedPatient = null">
+      <dl class="appointment-detail patient-details">
+        <dt>DNI</dt><dd>{{ selectedPatient.dni || '—' }}</dd>
+        <dt>Fecha de nacimiento</dt><dd>{{ formatDate(selectedPatient.birthday, { day: 'numeric', month: 'long', year: 'numeric' }) }} · {{ age(selectedPatient) }} años</dd>
+        <dt>Celular</dt><dd>{{ selectedPatient.phone || '—' }}</dd><dt>Correo</dt><dd>{{ selectedPatient.email || '—' }}</dd>
+        <dt>Estado</dt><dd>{{ statusInfo(selectedPatient.status).label }}</dd>
+        <dt>Dirección</dt><dd>{{ selectedPatient.address || '—' }}</dd>
+        <dt>Origen</dt><dd>{{ ({ unspecified: 'No especificado', website: 'Página web', google: 'Google', ai: 'ChatGPT - Gemini', recommendation: 'Recomendación', other: 'Otro' } as Record<string, string>)[selectedPatient.referralSource ?? 'unspecified'] }}</dd>
+        <dt>Diagnóstico</dt><dd>{{ selectedPatient.diagnosis || '—' }}</dd>
+        <dt>Detalle de diagnóstico</dt><dd>{{ selectedPatient.diagnosisDetail || '—' }}</dd>
+        <dt>Antecedentes</dt><dd>{{ selectedPatient.history || '—' }}</dd>
+        <dt>Ocupación</dt><dd>{{ selectedPatient.occupation || '—' }}</dd>
+        <dt>EVA</dt><dd>{{ selectedPatient.painScore ?? '—' }}</dd>
+      </dl>
+    </DentalDialog>
+  </div>
+</template>
+
+<style scoped>
+.patients-page-heading { flex-wrap: wrap; }
+.patient-details dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 768px) { .patients-page-heading { align-items: stretch !important; flex-direction: column; } }
+</style>

@@ -1,9 +1,32 @@
 export type AppointmentStatus = 'programado' | 'confirmada' | 'asistio' | 'cancelada' | 'no_asistio'
 
+export type PatientStatus = 'activo' | 'alta' | 'consulta' | 'en proceso' | 'evaluacion' | 'inactivo'
+
+export const patientStatuses: { value: PatientStatus; label: string; className: string }[] = [
+  { value: 'activo', label: 'Activo', className: 'patient-status-active' },
+  { value: 'alta', label: 'Alta', className: 'patient-status-attended' },
+  { value: 'consulta', label: 'Consulta', className: 'patient-status-consultation' },
+  { value: 'en proceso', label: 'En proceso', className: 'patient-status-progress' },
+  { value: 'evaluacion', label: 'Evaluación', className: 'patient-status-evaluation' },
+  { value: 'inactivo', label: 'Inactivo', className: 'patient-status-inactive' }
+]
+
 export interface Patient {
   id: number
   name: string
   birthday: string
+  dni?: string
+  phone?: string
+  email?: string
+  status?: PatientStatus
+  address?: string
+  referralSource?: string
+  diagnosis?: string
+  diagnosisDetail?: string
+  history?: string
+  occupation?: string
+  painScore?: number
+  createdAt?: string
 }
 
 export interface Appointment {

@@ -16,11 +16,11 @@ export function useDentalDashboard() {
     timeZone: 'America/Lima', year: 'numeric', month: '2-digit', day: '2-digit'
   }).format(new Date()))
   const patients = useState<Patient[]>('dental-patients', () => [
-    { id: 1, name: 'Ana Torres', birthday: '1992-12-04' },
-    { id: 2, name: 'Carlos Mendoza', birthday: '1988-12-08' },
-    { id: 3, name: 'Lucía Fernández', birthday: '1996-12-12' },
-    { id: 4, name: 'Pedro Ramírez', birthday: '1985-06-21' },
-    { id: 5, name: 'María López', birthday: '1990-09-15' }
+    { id: 1, name: 'Ana Torres', birthday: '1992-12-04', dni: '00000001', diagnosis: 'Gingivitis', status: 'activo', createdAt: shiftDate(today.value, -11) },
+    { id: 2, name: 'Carlos Mendoza', birthday: '1988-12-08', dni: '00000002', diagnosis: 'Caries dental', status: 'consulta', createdAt: shiftDate(today.value, -9) },
+    { id: 3, name: 'Lucía Fernández', birthday: '1996-12-12', dni: '00000003', diagnosis: 'Maloclusión dental', status: 'en proceso', createdAt: shiftDate(today.value, -7) },
+    { id: 4, name: 'Pedro Ramírez', birthday: '1985-06-21', dni: '00000004', diagnosis: 'Caries dental', status: 'evaluacion', createdAt: shiftDate(today.value, -5) },
+    { id: 5, name: 'María López', birthday: '1990-09-15', dni: '00000005', diagnosis: 'Control preventivo', status: 'alta', createdAt: shiftDate(today.value, -3) }
   ])
   const appointments = useState<Appointment[]>('dental-appointments', () => [
     { id: 1, patientId: 1, date: today.value, time: '09:00', dentist: 'Dra. Daniela', treatment: 'Limpieza dental', status: 'confirmada' },

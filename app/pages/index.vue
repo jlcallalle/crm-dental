@@ -4,8 +4,6 @@ import type { AppointmentStatus } from '~/types/dashboard'
 import { formatDate, shiftDate } from '~/composables/useDentalDashboard'
 
 const { today, patients, appointments, patientName, freeSlots } = useDentalDashboard()
-const route = useRoute()
-const router = useRouter()
 const selectedDate = ref(today.value)
 const month = ref(today.value.slice(0, 7))
 const patientFilter = ref('')
@@ -14,11 +12,7 @@ const ascending = ref(false)
 const weekOffset = ref(0)
 const slotDay = ref(today.value)
 const notice = ref('')
-const formError = ref('')
 const detailId = ref<number | null>(null)
-const appointmentForm = reactive({ patientId: '', date: today.value, time: '16:00', dentist: 'Dra. Daniela', treatment: 'Evaluación general' })
-const patientForm = reactive({ name: '', birthday: '' })
-const panel = computed(() => typeof route.query.panel === 'string' ? route.query.panel : '')
 const agenda = computed(() => appointments.value.filter(item => item.date === selectedDate.value).sort((a, b) => a.time.localeCompare(b.time)))
 const activeAgenda = computed(() => agenda.value.filter(item => !['cancelada', 'no_asistio'].includes(item.status)))
 const monthAppointments = computed(() => appointments.value.filter(item => item.date.startsWith(month.value)))
@@ -51,36 +45,15 @@ function moveWeek(offset: number) {
   slotDay.value = weekDays.value.find(date => date >= today.value) ?? weekDays.value[0]!
 }
 function openPanel(value: string) {
-  formError.value = ''
-  detailId.value = null
-  router.push({ path: '/', query: { panel: value }, hash: route.hash })
+  navigateTo(value === 'patient' ? '/patients/create' : '/patients')
 }
-function openAppointment(date = selectedDate.value, time = freeSlots(date)[0] ?? '09:00') {
-  appointmentForm.date = date
-  appointmentForm.time = time
-  openPanel('appointment')
+function openAppointment(date = selectedDate.value, time = freeSlots(date)[0] ?? '') {
+  const draft = useState<{ date: string; time: string } | null>('appointment-draft', () => null)
+  draft.value = { date, time }
+  navigateTo('/appointments/create')
 }
-function closePanel() { router.replace({ path: '/', hash: route.hash }); detailId.value = null; formError.value = '' }
-function createPatient() {
-  const name = patientForm.name.trim()
-  if (name.length < 2) { formError.value = 'Ingresa el nombre completo del paciente.'; return }
-  patients.value.push({ id: Math.max(0, ...patients.value.map(item => item.id)) + 1, name, birthday: patientForm.birthday })
-  patientForm.name = ''; patientForm.birthday = ''
-  notice.value = `${name} se agregó a los pacientes de demostración.`
-  closePanel()
-}
-function createAppointment() {
-  const patientId = Number(appointmentForm.patientId)
-  if (!patients.value.some(item => item.id === patientId)) { formError.value = 'Selecciona un paciente.'; return }
-  if (appointmentForm.date < today.value || !freeSlots(appointmentForm.date).includes(appointmentForm.time)) {
-    formError.value = 'Selecciona una fecha desde hoy y un horario disponible. Las citas duran una hora.'; return
-  }
-  appointments.value.push({ id: Math.max(0, ...appointments.value.map(item => item.id)) + 1, patientId, date: appointmentForm.date, time: appointmentForm.time, dentist: appointmentForm.dentist, treatment: appointmentForm.treatment, status: 'programado' })
-  selectedDate.value = appointmentForm.date
-  month.value = appointmentForm.date.slice(0, 7)
-  notice.value = `Cita creada para ${patientName(patientId)}. Los cambios se mantienen durante esta sesión.`
-  closePanel()
-}
+
+
 function changeStatus(id: number, event: Event) {
   const item = appointments.value.find(item => item.id === id)
   const status = (event.target as HTMLSelectElement).value as AppointmentStatus
@@ -118,7 +91,7 @@ function changeStatus(id: number, event: Event) {
         </div>
       </section>
       <aside class="side-stack">
-        <section class="home-card"><h2>Acciones rápidas</h2><div class="quick-grid"><button class="quick-action quick-green" type="button" @click="openPanel('patient')"><i class="bx bx-user-plus" aria-hidden="true" /><span>Nuevo paciente</span></button><button class="quick-action quick-orange" type="button" @click="openAppointment()"><i class="bx bx-calendar-plus" aria-hidden="true" /><span>Nueva cita</span></button><a class="quick-action quick-purple" href="#attendance"><i class="bx bx-clipboard" aria-hidden="true" /><span>Ver citas</span></a><button class="quick-action quick-muted" type="button" @click="openPanel('patients')"><i class="bx bx-group" aria-hidden="true" /><span>Mis pacientes</span></button></div></section>
+        <section class="home-card"><h2>Acciones rápidas</h2><div class="quick-grid"><button class="quick-action quick-green" type="button" @click="openPanel('patient')"><i class="bx bx-user-plus" aria-hidden="true" /><span>Nuevo paciente</span></button><button class="quick-action quick-orange" type="button" @click="openAppointment()"><i class="bx bx-calendar-plus" aria-hidden="true" /><span>Nueva cita</span></button><NuxtLink class="quick-action quick-purple" to="/appointments"><i class="bx bx-clipboard" aria-hidden="true" /><span>Ver citas</span></NuxtLink><button class="quick-action quick-muted" type="button" @click="openPanel('patients')"><i class="bx bx-group" aria-hidden="true" /><span>Mis pacientes</span></button></div></section>
         <section class="home-card reminders-card"><div class="reminder-heading"><h2><i class="bx bx-gift" aria-hidden="true" />Cumpleaños próximos</h2><span>{{ birthdays.length }}</span></div><div v-for="patient in birthdays" :key="patient.id" class="reminder-item" :class="{ 'birthday-today': patient.next === today }"><i class="bx bx-gift" aria-hidden="true" /><div><strong>{{ patient.name }}</strong><span>{{ formatDate(patient.next, { day: 'numeric', month: 'long' }) }} · {{ patient.age }} años</span></div></div></section>
         <section class="home-card free-slots-card" aria-labelledby="slots-title"><div class="free-slots-heading"><h2 id="slots-title"><i class="bx bx-time-five" aria-hidden="true" />Horarios libres</h2><div class="free-week-nav"><button type="button" :disabled="weekOffset === 0" aria-label="Semana anterior" @click="moveWeek(-1)"><i class="bx bx-chevron-left" aria-hidden="true" /></button><span>{{ formatDate(weekDays[0]!, { day: 'numeric', month: 'short' }) }} – {{ formatDate(weekDays[5]!, { day: 'numeric', month: 'short' }) }}</span><button type="button" aria-label="Semana siguiente" @click="moveWeek(1)"><i class="bx bx-chevron-right" aria-hidden="true" /></button></div></div>
           <div class="free-day-tabs" aria-label="Seleccionar día"><button v-for="day in weekDays" :key="day" type="button" class="free-day-tab" :class="{ active: slotDay === day }" :aria-pressed="slotDay === day" :disabled="day < today" @click="slotDay = day"><span>{{ formatDate(day, { weekday: 'short' }) }}</span><strong>{{ Number(day.slice(-2)) }}</strong><small>{{ day < today ? '–' : freeSlots(day).length }}</small></button></div>
@@ -130,9 +103,6 @@ function changeStatus(id: number, event: Event) {
       <div class="attendance-table-wrap"><table class="attendance-table"><caption class="visually-hidden">Citas del mes y su estado de asistencia</caption><thead><tr><th :aria-sort="ascending ? 'ascending' : 'descending'"><button class="attendance-sort-button" type="button" @click="ascending = !ascending">Fecha <i :class="ascending ? 'bx bx-sort-up' : 'bx bx-sort-down'" aria-hidden="true" /></button></th><th>Paciente</th><th>Tratamiento</th><th>Estado</th><th class="text-end">Hora</th></tr></thead><tbody><tr v-for="item in attendance" :key="item.id"><td>{{ formatDate(item.date, { weekday: 'short', day: 'numeric' }) }}</td><td class="fw-medium">{{ patientName(item.patientId) }}</td><td>{{ item.treatment }}</td><td><span class="status-pill" :class="statusInfo(item.status).className">{{ statusInfo(item.status).label }}</span></td><td class="text-end text-nowrap">{{ timeLabel(item.time) }}</td></tr><tr v-if="!attendance.length"><td colspan="5"><div class="attendance-empty"><i class="bx bx-calendar" aria-hidden="true" /><p>No hay citas con estos filtros</p><span>Prueba otro paciente, estado o mes.</span></div></td></tr></tbody></table></div>
     </section>
 
-    <DentalDialog v-if="panel === 'patient'" title="Nuevo paciente" @close="closePanel()"><p class="text-muted">Agrega un paciente a esta demostración.</p><form @submit.prevent="createPatient"><label class="form-label" for="patient-name">Nombre completo</label><input id="patient-name" v-model="patientForm.name" class="form-control mb-3" required minlength="2" maxlength="100" autocomplete="name" /><label class="form-label" for="birthday">Fecha de nacimiento</label><input id="birthday" v-model="patientForm.birthday" type="date" class="form-control mb-3" required :max="today" /><p v-if="formError" class="text-danger" role="alert">{{ formError }}</p><div class="dialog-actions"><button type="button" class="btn btn-light" @click="closePanel()">Cancelar</button><button type="submit" class="btn-session">Guardar paciente</button></div></form></DentalDialog>
-    <DentalDialog v-else-if="panel === 'patients'" title="Pacientes" @close="closePanel()"><p class="text-muted">{{ patients.length }} pacientes de demostración</p><ul class="patient-directory list-unstyled"><li v-for="patient in patients" :key="patient.id"><span class="patient-avatar">{{ initials(patient.name) }}</span><strong>{{ patient.name }}</strong></li></ul><button type="button" class="btn-session" @click="openPanel('patient')"><i class="bx bx-plus" aria-hidden="true" />Nuevo paciente</button></DentalDialog>
-    <DentalDialog v-else-if="panel === 'appointment'" title="Nueva cita" @close="closePanel()"><form @submit.prevent="createAppointment"><label for="appointment-patient" class="form-label">Paciente</label><select id="appointment-patient" v-model="appointmentForm.patientId" class="form-select mb-3" required><option value="" disabled>Selecciona un paciente</option><option v-for="patient in patients" :key="patient.id" :value="String(patient.id)">{{ patient.name }}</option></select><div class="row"><div class="col-sm-6"><label for="appointment-date" class="form-label">Fecha</label><input id="appointment-date" v-model="appointmentForm.date" type="date" :min="today" class="form-control mb-3" required /></div><div class="col-sm-6"><label for="appointment-time" class="form-label">Horario disponible</label><select id="appointment-time" v-model="appointmentForm.time" class="form-select mb-3" required><option value="" disabled>Selecciona un horario</option><option v-for="time in freeSlots(appointmentForm.date || today)" :key="time" :value="time">{{ timeLabel(time) }}</option></select></div></div><label for="appointment-dentist" class="form-label">Odontólogo</label><select id="appointment-dentist" v-model="appointmentForm.dentist" class="form-select mb-3"><option>Dra. Daniela</option><option>Dra. Andrea</option></select><label for="appointment-treatment" class="form-label">Tratamiento</label><select id="appointment-treatment" v-model="appointmentForm.treatment" class="form-select mb-3"><option>Evaluación general</option><option>Limpieza dental</option><option>Control de ortodoncia</option><option>Restauración dental</option><option>Consulta dental</option></select><p class="small text-muted">Cada cita ocupa un horario de una hora en la agenda de la clínica.</p><p v-if="formError" class="text-danger" role="alert">{{ formError }}</p><div class="dialog-actions"><button type="button" class="btn btn-light" @click="closePanel()">Cancelar</button><button type="submit" class="btn-session">Guardar cita</button></div></form></DentalDialog>
-    <DentalDialog v-else-if="detail" :title="`Cita de ${patientName(detail.patientId)}`" @close="detailId = null"><dl class="appointment-detail"><dt>Fecha</dt><dd>{{ dateLabel(detail.date) }}</dd><dt>Hora</dt><dd>{{ timeLabel(detail.time) }} · 1 hora</dd><dt>Odontólogo</dt><dd>{{ detail.dentist }}</dd><dt>Tratamiento</dt><dd>{{ detail.treatment }}</dd><dt>Estado</dt><dd><span class="status-pill" :class="statusInfo(detail.status).className">{{ statusInfo(detail.status).label }}</span></dd></dl></DentalDialog>
+    <DentalDialog v-if="detail" :title="`Cita de ${patientName(detail.patientId)}`" @close="detailId = null"><dl class="appointment-detail"><dt>Fecha</dt><dd>{{ dateLabel(detail.date) }}</dd><dt>Hora</dt><dd>{{ timeLabel(detail.time) }} · 1 hora</dd><dt>Odontólogo</dt><dd>{{ detail.dentist }}</dd><dt>Tratamiento</dt><dd>{{ detail.treatment }}</dd><dt>Estado</dt><dd><span class="status-pill" :class="statusInfo(detail.status).className">{{ statusInfo(detail.status).label }}</span></dd></dl></DentalDialog>
   </div>
 </template>

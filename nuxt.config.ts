@@ -8,6 +8,7 @@ export default defineNuxtConfig({
     '~/assets/theme/css/app.min.css',
     '~/assets/theme/css/app-layouts-default-vue.css',
     '~/assets/theme/css/app-pages-index-vue.css',
+    '~/assets/theme/css/app-pages-patients-index-vue.css',
     '~/assets/theme/css/sidebar.css',
     '~/assets/css/dental.css'
   ],

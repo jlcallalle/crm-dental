@@ -21,6 +21,17 @@ Abre http://localhost:3000. Para producción, ejecuta `npm run build` y `npm run
 
 Los datos son ficticios. El estado se comparte mediante `useState` durante la navegación y se reinicia al recargar. No hay backend, autenticación ni almacenamiento permanente. La disponibilidad corresponde a una agenda única de la clínica con citas de una hora y pausa de 12:00 a 14:00.
 
+## Rutas de los módulos
+
+- `/`: dashboard.
+- `/patients`: listado y búsqueda de pacientes.
+- `/patients/create`: registro de pacientes; al guardar vuelve a `/patients`.
+- `/appointments`: listado de citas con filtros.
+- `/appointments/create`: registro de citas; al guardar vuelve a `/appointments`.
+- `/calendar`: agenda filtrada por día.
+
+El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `/?panel=patients`, `/?panel=patient` y `/?panel=appointment` redirigen a sus rutas actuales. La selección de fecha y horario desde el dashboard se comparte con el formulario de citas durante la navegación.
+
 ## Organización
 
 - `app/layouts/default.vue`: estructura principal y comportamiento del menú móvil.
