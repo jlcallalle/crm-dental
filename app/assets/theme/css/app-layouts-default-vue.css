@@ -1,0 +1,79 @@
+
+.therapyflex-logo-lg {
+  width: 132px;
+  height: 56px;
+  object-fit: contain;
+}
+.therapyflex-logo-sm {
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+}
+#sidebar-menu .sidebar-toggle-link {
+  position: relative;
+}
+#sidebar-menu .sidebar-submenu {
+  display: none;
+  height: auto;
+  margin: 0;
+  padding: 0 0 8px 44px;
+  overflow: visible;
+}
+#sidebar-menu .sidebar-submenu.sidebar-submenu-open {
+  display: block;
+}
+#sidebar-menu .sidebar-submenu li a {
+  display: block;
+  min-height: 28px;
+  padding: 6px 12px;
+  line-height: 1.35;
+  white-space: normal;
+}
+#sidebar-menu li.mm-active > .sidebar-toggle-link {
+  color: #fff;
+}
+/* Keep the expanded menu unchanged; submenu icons are for the compact rail. */
+#sidebar-menu .sidebar-submenu-icon {
+  display: none;
+}
+@media (min-width: 992px) {
+body.vertical-collpsed .vertical-menu {
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu a span,
+  body.vertical-collpsed .vertical-menu #sidebar-menu .menu-title,
+  body.vertical-collpsed .vertical-menu #sidebar-menu .has-arrow::after {
+    display: none !important;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 70px;
+    min-height: 44px;
+    padding: 12px 0;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu a i {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font-size: 1.45rem;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu {
+    display: none;
+    position: static;
+    width: 70px;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu-open {
+    display: block;
+}
+body.vertical-collpsed .vertical-menu #sidebar-menu #side-menu .sidebar-submenu a i {
+    font-size: 1.15rem;
+}
+}
+

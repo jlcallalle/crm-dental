@@ -1,0 +1,67 @@
+/* Nuxt adaptation of theme-mininal. Original theme sources remain untouched. */
+html { scroll-behavior: smooth; scroll-padding-top: 100px; }
+body { background: #f8f7fa; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #239b88; outline-offset: 3px; }
+.skip-link { position: fixed; left: 16px; top: -60px; z-index: 2000; padding: 12px 20px; background: white; color: #08122a; }
+.skip-link:focus { top: 10px; }
+.dental-brand { color: white !important; }
+.dental-brand .logo-lg { align-items: center; justify-content: center; gap: 10px; font-size: 23px; letter-spacing: -.7px; }
+.dental-brand .logo-lg i, .dental-brand .logo-sm i { color: #68d4c1; font-size: 35px; vertical-align: middle; }
+.header-clinic { color: #7a819a; font-size: 13px; }
+.sidebar-caption { display: flex; align-items: center; gap: 12px; margin: 42px 22px; padding: 20px 12px; border-top: 1px solid #ffffff16; color: #a6b0cf; font-size: 12px; line-height: 1.7; }
+.sidebar-caption i { font-size: 28px; color: #68d4c1; }
+.vertical-collpsed .sidebar-caption { display: none; }
+.dashboard-breadcrumb { font-size: 12px; color: #7a819a; }
+.home-header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 12px; }
+.home-header h1 { font-size: 28px; }
+.home-header h1 span { font-size: 25px; }
+.demo-badge { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; background: #e8f7f3; color: #167969; border-radius: 30px; font-size: 11px; white-space: nowrap; }
+.demo-badge > span { width: 6px; height: 6px; border-radius: 50%; background: #32b49e; }
+.demo-note { font-size: 12px; color: #757b91; margin-bottom: 26px; }
+.dashboard-notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #eefbf8; border: 1px solid #b8e8dd; border-radius: 8px; color: #127a68; padding: 12px 16px; margin-bottom: 18px; }
+.dashboard-notice button { border: 0; background: none; color: inherit; font-size: 23px; }
+.metric-card .metric-icon i { color: inherit; }
+.metric-icon.icon-green { color: #24bba0; }
+.metric-icon.icon-orange { color: #ef9351; }
+.metric-icon.icon-red { color: #f07859; }
+.main-dashboard-grid { grid-template-columns: minmax(0, 1fr) 350px; align-items: start; }
+.today-card { min-width: 0; }
+.agenda-heading { flex-wrap: wrap; }
+.agenda-actions { flex-wrap: wrap; }
+.today-list { display: grid; gap: 14px; margin-top: 24px; }
+.today-item { flex-wrap: wrap; gap: 14px; }
+.today-actions { flex-wrap: wrap; justify-content: flex-end; flex: 1 1 100%; gap: 8px; }
+.today-patient-info { max-width: 100%; }
+.today-item .patient-avatar { color: #9565d8; }
+.btn-session { border: 0; justify-content: center; background: #37baa2; color: #fff; }
+.btn-session:hover { background: #229c86; color: white; }
+.side-stack { gap: 20px; }
+.side-stack .home-card { padding: 24px; }
+.side-stack .home-card h2 { font-size: 16px; }
+.quick-muted { color: #5b607d; background: #f3f4fa; }
+.quick-action { transition: filter .15s; }
+.quick-action:hover { filter: brightness(.97); }
+.free-slot { border: 0; }
+.free-day-tab { text-transform: capitalize; }
+.attendance-header { align-items: flex-start; flex-wrap: wrap; }
+.attendance-filter { min-width: 155px; font-size: 12px; }
+.attendance-table { font-size: 13px; }
+.attendance-table th { white-space: nowrap; background: #faf9fc; }
+.attendance-table tbody tr:hover { background: #fafafa; }
+.dental-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 28px; border: 0; border-radius: 16px; color: #08122a; box-shadow: 0 20px 80px #10162f30; }
+.dental-dialog::backdrop { background: #0b132880; }
+.dental-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.dental-dialog h2 { margin: 0; font-size: 21px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.patient-directory { max-height: 50vh; overflow: auto; }
+.patient-directory li { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #f0eeec; }
+.appointment-detail dt { color: #7a819a; font-size: 12px; margin-top: 16px; }
+.appointment-detail dd { margin: 4px 0; }
+#page-header-user-menu { max-width: min(300px, calc(100vw - 20px)); }
+.rightbar-overlay { z-index: 1001; }
+@media (min-width: 1600px) { .today-actions { flex: 0 1 auto; } }
+@media (max-width: 1199px) { .main-dashboard-grid { grid-template-columns: 1fr; } .side-stack { grid-template-columns: repeat(2, minmax(0, 1fr)); } .side-stack > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 767px) { .home-header { align-items: flex-start; flex-direction: column; } .home-header h1 { font-size: 24px; } .dashboard-breadcrumb { display: none; } .side-stack { grid-template-columns: 1fr; } .today-card, .attendance-card, .side-stack .home-card { padding: 20px; } .today-actions { justify-content: flex-start; } .attendance-filter { min-width: 0; } .attendance-controls { width: 100%; } }
+@media (max-width: 767px) { .today-item { flex-direction: column; flex-wrap: nowrap; align-items: stretch; } .today-actions { flex: 0 1 auto; width: 100%; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; } }

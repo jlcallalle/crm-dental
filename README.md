@@ -1,75 +1,35 @@
-# Nuxt Minimal Starter
+# CRM Dental
 
-Look at the [Nuxt documentation](https://nuxt.com/docs/getting-started/introduction) to learn more.
+Dashboard en Nuxt 4 y Vue 3, adaptado del diseño HTML de `theme-mininal`.
 
-## Setup
-
-Make sure to install dependencies:
+## Ejecutar
 
 ```bash
-# npm
-npm install
-
-# pnpm
-pnpm install
-
-# yarn
-yarn install
-
-# bun
-bun install
-```
-
-## Development Server
-
-Start the development server on `http://localhost:3000`:
-
-```bash
-# npm
+npm ci
 npm run dev
-
-# pnpm
-pnpm dev
-
-# yarn
-yarn dev
-
-# bun
-bun run dev
 ```
 
-## Production
+Abre http://localhost:3000. Para producción, ejecuta `npm run build` y `npm run preview`.
 
-Build the application for production:
+## Dashboard
 
-```bash
-# npm
-npm run build
+- Indicadores del día seleccionado, agenda y detalle de citas.
+- Creación de pacientes y citas mediante formularios con validación.
+- Cambios de estado, filtros de paciente y estado, orden y navegación mensual.
+- Cumpleaños próximos y horarios disponibles de lunes a sábado.
+- Menú lateral adaptable a escritorio y móvil; diálogos accesibles con cierre mediante Escape.
 
-# pnpm
-pnpm build
+Los datos son ficticios. El estado se comparte mediante `useState` durante la navegación y se reinicia al recargar. No hay backend, autenticación ni almacenamiento permanente. La disponibilidad corresponde a una agenda única de la clínica con citas de una hora y pausa de 12:00 a 14:00.
 
-# yarn
-yarn build
+## Organización
 
-# bun
-bun run build
-```
+- `app/layouts/default.vue`: estructura principal y comportamiento del menú móvil.
+- `app/components/`: encabezado, navegación, indicadores y diálogo reutilizable.
+- `app/pages/index.vue`: dashboard e interacciones de demostración.
+- `app/composables/useDentalDashboard.ts`: datos compartidos y disponibilidad.
+- `app/types/dashboard.ts`: interfaces de pacientes, citas y estados.
+- `app/assets/theme/`: estilos y recursos locales adaptados del tema.
+- `app/assets/css/dental.css`: ajustes para Nuxt y pantallas pequeñas.
+- `public/theme/images/`: avatar y recursos gráficos del tema.
 
-Locally preview production build:
-
-```bash
-# npm
-npm run preview
-
-# pnpm
-pnpm preview
-
-# yarn
-yarn preview
-
-# bun
-bun run preview
-```
-
-Check out the [deployment documentation](https://nuxt.com/docs/getting-started/deployment) for more information.
+`theme-mininal` se conserva como referencia original. Sus estilos exportados tenían selectores `data-v-*` de Vue; las copias utilizadas por Nuxt eliminan esos identificadores para aplicarse a los nuevos componentes.

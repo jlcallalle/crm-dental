@@ -1,0 +1,780 @@
+
+.home-page {
+  color: #0b1328;
+}
+.home-header {
+  margin-bottom: 32px;
+}
+.home-header h1 {
+  margin: 0;
+  color: #08122a;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+.home-header p {
+  margin: 4px 0 0;
+  color: #5b607d;
+  font-size: 16px;
+}
+.home-card,
+.metric-card {
+  border: 1px solid #f0eeec;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(20, 20, 20, 0.03);
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 30px;
+}
+.metric-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  padding: 18px;
+}
+.metric-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  font-size: 22px;
+}
+.icon-green { color: #68d4c1; background: #d9faf3;
+}
+.icon-orange { color: #ff9351; background: #fff1e8;
+}
+.icon-red { color: #ff704d; background: #ffece5;
+}
+.metric-card strong {
+  display: block;
+  color: #08122a;
+  font-size: 26px;
+  line-height: 1;
+}
+.metric-card span {
+  color: #5b607d;
+  font-size: 13px;
+}
+.main-dashboard-grid {
+  display: grid;
+  grid-template-columns: 2fr 0.95fr;
+  gap: 24px;
+  margin-bottom: 32px;
+}
+.today-card {
+  min-height: 300px;
+  padding: 28px;
+}
+.section-heading,
+.attendance-header,
+.reminder-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.agenda-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+.agenda-title {
+  display: grid;
+  gap: 8px;
+}
+.agenda-title > span {
+  color: #5b607d;
+  font-size: 13px;
+  font-weight: 600;
+}
+.agenda-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.agenda-nav {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  overflow: hidden;
+  border: 1px solid #e9e2dd;
+  border-radius: 8px;
+  background: #fff;
+}
+.agenda-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-right: 1px solid #e9e2dd;
+  color: #08122a;
+  background: transparent;
+  font-weight: 700;
+}
+.agenda-nav button:last-child {
+  border-right: 0;
+}
+.agenda-nav button:hover,
+.agenda-nav button:focus {
+  background: #f8f7f6;
+}
+.agenda-nav i {
+  font-size: 20px;
+}
+.home-card h2 {
+  margin: 0;
+  color: #171b2f;
+  font-size: 18px;
+  font-weight: 700;
+}
+.dashboard-loader {
+  display: grid;
+  place-items: center;
+  min-height: 180px;
+}
+.dashboard-loader .spinner-border {
+  width: 42px;
+  height: 42px;
+  color: #68d4c1;
+}
+.icon-title,
+.reminder-heading i,
+.attendance-header h2 i {
+  margin-right: 8px;
+  color: #68d4c1;
+}
+.btn-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 0 18px;
+  border-radius: 8px;
+  color: #fff;
+  background: #68d4c1;
+  font-weight: 700;
+}
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 54px 0 34px;
+  color: #6b6f8f;
+  text-align: center;
+}
+.empty-state i {
+  color: #a9acb8;
+  font-size: 46px;
+}
+.empty-state a {
+  color: #68d4c1;
+  font-weight: 700;
+}
+.today-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.today-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 14px;
+  border-radius: 10px;
+  color: #08122a;
+  background: #f8f7f6;
+}
+.today-patient {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.today-patient > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.today-patient-info {
+  max-width: min(560px, 52vw);
+}
+.patient-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  color: #a178f2;
+  background: #e8d8ff;
+  font-weight: 800;
+}
+.today-patient strong {
+  overflow: hidden;
+  color: #08122a;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.today-item span {
+  color: #5b607d;
+}
+.today-patient span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.reason-tag {
+  width: fit-content;
+  max-width: 240px;
+  min-height: 22px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: #5b21b6;
+  background: #ede9fe;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reason-tag i {
+  flex: 0 0 auto;
+  font-size: 14px;
+}
+.therapist-tag {
+  color: #0369a1;
+  background: #e0f2fe;
+}
+.today-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.status-select {
+  max-width: 132px;
+  border: 0;
+  outline: 0;
+  cursor: pointer;
+  font: inherit;
+  appearance: auto;
+}
+.status-select:hover,
+.status-select:focus {
+  filter: brightness(0.97);
+}
+.status-select:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+.today-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  color: #5b607d;
+  background: transparent;
+  font-size: 20px;
+}
+.today-icon-button:hover,
+.today-icon-button:focus {
+  background: #fff;
+  color: #08122a;
+}
+.whatsapp-button {
+  color: #16a34a;
+}
+.whatsapp-button:hover,
+.whatsapp-button:focus {
+  color: #128c3b;
+}
+.side-stack {
+  display: grid;
+  gap: 24px;
+}
+.side-stack .home-card {
+  padding: 28px;
+}
+.quick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+/* Horarios libres de la semana */
+.free-slots-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.free-slots-heading h2 i {
+  margin-right: 6px;
+  color: #68d4c1;
+}
+.free-week-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #5b607d;
+  font-size: 12px;
+}
+.free-week-nav button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid #f0eeec;
+  border-radius: 8px;
+  background: #fff;
+  color: #5b607d;
+}
+.free-week-nav button:disabled {
+  opacity: 0.4;
+}
+.free-day-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  margin-top: 14px;
+}
+.free-day-tab {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 6px 0;
+  border: 1px solid #f0eeec;
+  border-radius: 10px;
+  background: #fff;
+  color: #5b607d;
+  font-size: 11px;
+}
+.free-day-tab strong {
+  color: #08122a;
+  font-size: 15px;
+}
+.free-day-tab small {
+  color: #1f9d87;
+  font-weight: 600;
+}
+.free-day-tab.full small {
+  color: #ff704d;
+}
+.free-day-tab.active {
+  border-color: #68d4c1;
+  background: #eefbf8;
+}
+.free-day-tab:disabled {
+  opacity: 0.45;
+}
+.free-slot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.free-slot {
+  padding: 6px 4px;
+  border-radius: 8px;
+  background: #eefbf8;
+  color: #127a68;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+.free-slot:hover,
+.free-slot:focus {
+  background: #d9faf3;
+  color: #0d5c4e;
+}
+.free-slots-empty {
+  margin: 12px 0 0;
+  color: #5b607d;
+  font-size: 13px;
+}
+.free-slots-note {
+  display: block;
+  margin-top: 10px;
+  color: #a9acb8;
+  font-size: 11px;
+}
+.quick-action {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 80px;
+  border: 0;
+  border-radius: 10px;
+  color: #111827;
+  font-size: 13px;
+}
+.quick-action i {
+  font-size: 24px;
+}
+.quick-green { background: #eefbf8;
+}
+.quick-green i { color: #68d4c1;
+}
+.quick-orange { background: #fff4eb;
+}
+.quick-orange i { color: #ff9351;
+}
+.quick-purple { background: #fbf3ff;
+}
+.quick-purple i { color: #8b38ff;
+}
+.quick-muted { background: #fbf8ff; color: #a9acb8;
+}
+.quick-muted i { color: #c8a9ff;
+}
+.quick-muted small { font-size: 11px;
+}
+.reminder-heading span {
+  color: #5b607d;
+}
+.reminder-item {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 4px solid #a178f2;
+  border-radius: 10px;
+  background: #f6efff;
+}
+.reminder-item i {
+  color: #a178f2;
+  font-size: 20px;
+}
+.reminder-item div {
+  display: grid;
+}
+.reminder-item span {
+  color: #5b607d;
+  font-size: 13px;
+}
+.birthday-today {
+  border-left-color: #68d4c1;
+  background: #eefbf8;
+}
+.birthday-today i {
+  color: #12a38f;
+}
+.reminder-empty {
+  border-left-color: #d0d5dd;
+  background: #f8fafc;
+}
+.reminder-empty i {
+  color: #98a2b3;
+}
+.attendance-card {
+  padding: 24px;
+}
+.attendance-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  color: #5b607d;
+}
+.attendance-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.attendance-controls {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.attendance-filter {
+  min-width: 180px;
+  min-height: 40px;
+  padding: 0 36px 0 14px;
+  border: 1px solid #e9e2dd;
+  border-radius: 8px;
+  color: #08122a;
+  background: #fff;
+  font-weight: 600;
+}
+.month-nav {
+  display: flex;
+  gap: 14px;
+}
+.month-nav button {
+  border: 0;
+  background: transparent;
+  color: #08122a;
+  font-size: 22px;
+}
+.attendance-empty {
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  min-height: 150px;
+  color: #6b6f8f;
+  text-align: center;
+}
+.attendance-empty i {
+  color: #a9acb8;
+  font-size: 46px;
+}
+.attendance-empty p {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+.attendance-table-wrap {
+  margin-top: 16px;
+  overflow-x: auto;
+  border: 1px solid #e9e2dd;
+  border-radius: 9px;
+}
+.attendance-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.attendance-table th,
+.attendance-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #e9e2dd;
+}
+.attendance-table th {
+  color: #5b607d;
+  font-weight: 600;
+}
+.attendance-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-weight: 700;
+}
+.attendance-sort-button:hover,
+.attendance-sort-button:focus {
+  color: #08122a;
+}
+.attendance-sort-button i {
+  font-size: 18px;
+}
+.attendance-table tr:last-child td {
+  border-bottom: 0;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.status-programmed {
+  color: #0b5cff;
+  background: #e7f0ff;
+}
+.status-confirmed {
+  color: #007b55;
+  background: #d9fae8;
+}
+.status-completed {
+  color: #007b55;
+  background: #d9fae8;
+}
+.status-cancelled {
+  color: #b42318;
+  background: #fee4e2;
+}
+.status-missed {
+  color: #475467;
+  background: #f2f4f7;
+}
+.whatsapp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 72px 0 0;
+  background: rgba(0, 0, 0, 0.78);
+}
+.whatsapp-modal {
+  width: 100%;
+  max-height: calc(100vh - 72px);
+  padding: 24px 10px 12px;
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+  overflow-y: auto;
+}
+.modal-handle {
+  width: 80px;
+  height: 5px;
+  margin: -8px auto 22px;
+  border-radius: 999px;
+  background: #f5f2ef;
+}
+.whatsapp-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.whatsapp-modal-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+}
+.whatsapp-modal-header h2 i {
+  color: #16a34a;
+}
+.whatsapp-modal-header p {
+  margin: 6px 0 0;
+  color: #7a819a;
+  font-weight: 600;
+}
+.modal-close-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: 999px;
+  color: #5b607d;
+  background: #f8f7f6;
+  font-size: 22px;
+}
+.message-label {
+  display: block;
+  margin-bottom: 8px;
+  color: #4d5873;
+  font-weight: 700;
+}
+.whatsapp-message {
+  width: 100%;
+  min-height: 250px;
+  padding: 16px;
+  border: 1px solid #e9e2dd;
+  border-radius: 8px;
+  color: #3b4260;
+  background: #fff;
+  line-height: 1.6;
+  resize: vertical;
+}
+.whatsapp-modal-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.copy-message-button,
+.open-whatsapp-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  border-radius: 8px;
+  font-weight: 800;
+}
+.copy-message-button {
+  border: 1px solid #e9e2dd;
+  color: #3b4260;
+  background: #fff;
+}
+.open-whatsapp-button {
+  border: 0;
+  color: #fff;
+  background: #16a34a;
+}
+
+/* Etiqueta de paquete en la Agenda: abreviada solo en móvil */
+.package-short {
+  display: none;
+}
+@media (max-width: 640px) {
+.package-full {
+    display: none;
+}
+.package-short {
+    display: inline;
+}
+}
+@media (max-width: 1100px) {
+.metric-grid,
+  .main-dashboard-grid {
+    grid-template-columns: 1fr;
+}
+}
+@media (max-width: 640px) {
+.section-heading,
+  .attendance-header,
+  .agenda-heading {
+    align-items: flex-start;
+    flex-direction: column;
+}
+.agenda-actions {
+    align-items: stretch;
+    flex-direction: column;
+    width: 100%;
+}
+.agenda-nav,
+  .btn-session,
+  .attendance-controls,
+  .attendance-filter {
+    width: 100%;
+}
+.agenda-nav button {
+    flex: 1;
+}
+.attendance-controls {
+    justify-content: stretch;
+}
+.quick-grid {
+    grid-template-columns: 1fr;
+}
+.today-item {
+    align-items: flex-start;
+    flex-direction: column;
+}
+.today-patient-info {
+    max-width: 100%;
+}
+.today-actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    width: 100%;
+}
+.today-actions .reason-tag {
+    max-width: 100%;
+}
+}
+

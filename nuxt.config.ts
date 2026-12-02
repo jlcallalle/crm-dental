@@ -1,5 +1,21 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
-  devtools: { enabled: true }
+  devtools: { enabled: true },
+  css: [
+    '~/assets/theme/css/bootstrap.min.css',
+    '~/assets/theme/css/icons.min.css',
+    '~/assets/theme/css/app.min.css',
+    '~/assets/theme/css/app-layouts-default-vue.css',
+    '~/assets/theme/css/app-pages-index-vue.css',
+    '~/assets/theme/css/sidebar.css',
+    '~/assets/css/dental.css'
+  ],
+  app: {
+    head: {
+      title: 'Dashboard | CRM Dental',
+      htmlAttrs: { lang: 'es' },
+      meta: [{ name: 'description', content: 'Panel de gestión de pacientes y citas de tu clínica dental.' }]
+    }
+  }
 })
