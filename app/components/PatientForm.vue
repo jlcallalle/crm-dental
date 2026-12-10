@@ -5,6 +5,8 @@ import { createClinicalRecord, patientAge } from '~/utils/clinical'
 const props = defineProps<{ patient?: Patient }>()
 const emit = defineEmits<{ saved: [patient: Patient] }>()
 const { today, patients } = useDentalDashboard()
+const patientStore = usePatientStore()
+const saving = ref(false)
 const patientForm = reactive({
   name: '', birthday: '', dni: '', phone: '', email: '', status: 'consulta' as PatientStatus,
   address: '', referralSource: 'unspecified', diagnosis: '', diagnosisDetail: '',
@@ -20,7 +22,8 @@ if (props.patient) {
 }
 const age = computed(() => patientAge(patientForm.birthday, today.value))
 const formError = ref('')
-function createPatient() {
+async function createPatient() {
+  if (saving.value) return
   formError.value = ''
   const name = patientForm.name.trim()
   if (name.length < 2) { formError.value = 'Ingresa el nombre completo del paciente.'; return }
@@ -29,28 +32,26 @@ function createPatient() {
   if (dni && patients.value.some(patient => patient.id !== props.patient?.id && patient.dni === dni && (patient.documentType ?? 'DNI') === patientForm.documentType)) { formError.value = 'Ya existe un paciente con ese documento.'; return }
   if (!patientForm.birthday || patientForm.birthday > today.value) { formError.value = 'Ingresa una fecha de nacimiento válida.'; return }
   if (patientForm.medicationAllergy === 'yes' && !patientForm.allergyDetails.trim()) { formError.value = 'Indica a qué medicamento es alérgico el paciente.'; return }
-  const saved: Patient = {
-    ...props.patient,
+  const input: Omit<Patient, 'id'> = {
     ...patientForm, name, dni,
     allergyDetails: patientForm.medicationAllergy === 'yes' ? patientForm.allergyDetails.trim() : '',
     phone: patientForm.phone.trim(), email: patientForm.email.trim(),
     diagnosis: patientForm.diagnosis.trim(),
-    createdAt: props.patient?.createdAt ?? today.value,
-    id: props.patient?.id ?? Math.max(0, ...patients.value.map(item => item.id)) + 1
+    createdAt: props.patient?.createdAt ?? today.value
   }
-  if (!saved.clinicalRecord) saved.clinicalRecord = createClinicalRecord(today.value, saved)
-  saved.clinicalRecord.diagnosis = saved.diagnosis ?? ''
-  saved.clinicalRecord.diagnosisDetail = saved.diagnosisDetail ?? ''
-  const index = patients.value.findIndex(patient => patient.id === saved.id)
-  if (index >= 0) patients.value[index] = saved
-  else patients.value.push(saved)
-  emit('saved', saved)
-  if (!props.patient) navigateTo('/patients')
+  if (!props.patient) input.clinicalRecord = createClinicalRecord(today.value, input)
+  saving.value = true
+  try {
+    const saved = props.patient ? await patientStore.update(props.patient.id, input) : await patientStore.create(input)
+    emit('saved', saved)
+    if (!props.patient) await navigateTo('/patients')
+  } catch (cause) { formError.value = patientErrorMessage(cause) } finally { saving.value = false }
 }
 </script>
 
 <template>
   <form @submit.prevent="createPatient">
+    <fieldset :disabled="saving || !!patientStore.loadError.value">
     <h3 class="font-size-15 mb-3">Datos de afiliación</h3>
     <div class="mb-3">
       <label class="form-label" for="patient-name">Nombre completo <span class="text-danger" aria-hidden="true">*</span></label>
@@ -137,8 +138,9 @@ function createPatient() {
     </div>
     <p v-if="formError" class="text-danger" role="alert">{{ formError }}</p>
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-primary waves-effect waves-light">{{ patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>
+      <button type="submit" class="btn btn-primary waves-effect waves-light">{{ saving ? 'Guardando…' : patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>
       <NuxtLink to="/patients" class="btn btn-light waves-effect">Volver</NuxtLink>
     </div>
+    </fieldset>
   </form>
 </template>

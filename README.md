@@ -19,7 +19,21 @@ Abre http://localhost:3000. Para producción, ejecuta `npm run build` y `npm run
 - Cumpleaños próximos y horarios disponibles de lunes a sábado.
 - Menú lateral adaptable a escritorio y móvil; diálogos accesibles con cierre mediante Escape.
 
-Los datos son ficticios. El estado se comparte mediante `useState` durante la navegación y se reinicia al recargar. Los datos clínicos no tienen almacenamiento permanente. La disponibilidad corresponde a una agenda única de la clínica con citas de una hora y pausa de 12:00 a 14:00.
+Los pacientes y las historias clínicas usan Supabase al completar la configuración siguiente. La agenda de citas sigue en memoria y se reinicia al recargar. No se insertan pacientes ficticios. Cuando faltan permisos o configuración, la aplicación muestra un aviso y no simula un guardado.
+
+## Base de datos Supabase
+
+Se utiliza el proyecto existente; no se crea otro proyecto ni se usa SQLite. La tabla dedicada es `public.crm_dental_patients`, separada de las tablas de otros módulos o aplicaciones del proyecto.
+
+1. Aplica `supabase/migrations/20261203000100_create_crm_patients.sql` en el SQL Editor o con las herramientas de migración de Supabase. El script crea la tabla, índices, control de versión, RLS y permisos exclusivos para el servidor.
+2. Conserva `NUXT_PUBLIC_SUPABASE_URL` en `.env` y añade `NUXT_SUPABASE_SECRET_KEY` con una clave privada `sb_secret_...` del mismo proyecto. También se admite una clave JWT `service_role` heredada. Una clave `sb_publishable_...` no permite el acceso privado del servidor con el login actual.
+3. Reinicia `npm run dev`. En producción, configura además `NUXT_SUPABASE_URL` con la URL del proyecto.
+
+El secreto solo está en la configuración privada de Nuxt: nunca debe estar en una variable `NUXT_PUBLIC_*`. La clave publicable es opcional para este flujo; los formularios llaman al servidor Nuxt, que comprueba la sesión antes de consultar Supabase. No se concede acceso directo a `anon` ni a `authenticated`, porque el login actual es de Nuxt y no de Supabase Auth.
+
+Las API son `GET/POST /api/patients` y `GET/PATCH /api/patients/:id`. Se validan los campos, los documentos duplicados y las versiones para no sobrescribir cambios de otra sesión. La historia completa, el odontograma, presupuesto y evolución se guardan en `data_json` (JSONB), junto con los campos indexados del paciente.
+
+`npm run test:supabase` prueba el adaptador con respuestas simuladas, sin usar claves reales ni escribir datos en el proyecto. `npm run test:clinical` comprueba los cálculos clínicos. Las pruebas locales no sustituyen la verificación del proyecto después de aplicar la migración y configurar la clave privada.
 
 ## Acceso
 
@@ -44,7 +58,7 @@ El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `
 
 La historia clínica adapta la ficha física suministrada: afiliación, antecedentes personales y familiares, alergias a medicamentos, examen extraoral e intraoral, diagnóstico, plan de tratamiento, observaciones, odontograma de 52 piezas, presupuesto de servicios y evolución con profesional, abono y saldo en soles. Las firmas se identifican como pendientes de realizar en el formato físico; no se generan firmas electrónicas. El odontograma es esquemático, registra una condición por pieza con superficies y notas, y presenta su propia leyenda de colores.
 
-Los cambios de la historia se confirman con **Guardar historia clínica**; los datos de afiliación tienen su propio botón de guardado. No hay base de datos clínica: al recargar se restablecen los datos de demostración, incluidos los pacientes nuevos. Los costos se ingresan manualmente. Los saldos se recalculan en orden cronológico sobre el presupuesto actual; no constituyen un libro contable histórico.
+Los cambios de la historia se confirman con **Guardar historia clínica**; los datos de afiliación tienen su propio botón de guardado. Una vez configurado Supabase, ambos se conservan en la nube. Los costos se ingresan manualmente. Los saldos se recalculan en orden cronológico sobre el presupuesto actual; no constituyen un libro contable histórico.
 
 Ejecuta `npm run test:clinical` para verificar cálculos, edades y numeración del odontograma. Con Nuxt en ejecución, `node --test tests/auth.integration.test.mjs` verifica el acceso a rutas protegidas.
 

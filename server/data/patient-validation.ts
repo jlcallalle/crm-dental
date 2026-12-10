@@ -1,0 +1,93 @@
+import type { Patient } from '../../app/types/dashboard'
+import type { ClinicalRecord } from '../../app/types/clinical'
+import { toothRows, toothConditions } from '../../app/utils/clinical.ts'
+
+export class PatientDataError extends Error {
+  statusCode: number
+  constructor(statusCode: number, message: string) { super(message); this.statusCode = statusCode }
+}
+const invalid = (message: string): never => { throw new PatientDataError(400, message) }
+function object(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) invalid('El registro debe ser un objeto.')
+  return value as Record<string, unknown>
+}
+function text(value: unknown, name: string, max = 3000) {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string' || value.length > max) invalid(`${name}: texto no válido o demasiado largo.`)
+  return (value as string).trim()
+}
+function date(value: unknown, name: string) {
+  const result = text(value, name, 10)
+  const parsed = new Date(`${result}T12:00:00Z`)
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Lima' }).format(new Date())
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(result) || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== result || result > today) invalid(`${name}: fecha no válida.`)
+  return result
+}
+function amount(value: unknown, name: string, max = 1000000) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > max) invalid(`${name}: importe no válido.`)
+  return Math.round((value as number) * 100) / 100
+}
+function array(value: unknown, max: number) {
+  if (!Array.isArray(value) || value.length > max) invalid('La lista de registros no es válida.')
+  return value as unknown[]
+}
+function clinical(value: unknown): ClinicalRecord {
+  const source = object(value)
+  const teeth = new Set(toothRows.flatMap(row => row.teeth))
+  const seen = new Set<number>()
+  const record: ClinicalRecord = {
+    date: date(source.date, 'Fecha de historia clínica'), dentist: text(source.dentist, 'Odontólogo', 150),
+    extraoral: text(source.extraoral, 'Examen extraoral', 4000), intraoral: text(source.intraoral, 'Examen intraoral', 4000),
+    diagnosis: text(source.diagnosis, 'Diagnóstico', 250), diagnosisDetail: text(source.diagnosisDetail, 'Detalle del diagnóstico'),
+    treatmentPlan: text(source.treatmentPlan, 'Plan de tratamiento', 6000), observations: text(source.observations, 'Observaciones', 4000),
+    odontogram: array(source.odontogram, 52).map(value => {
+      const item = object(value)
+      if (typeof item.tooth !== 'number' || !teeth.has(item.tooth) || seen.has(item.tooth)) invalid('Pieza dental no válida o duplicada.')
+      seen.add(item.tooth as number)
+      if (!toothConditions.some(condition => condition.value === item.condition)) invalid('Condición dental no válida.')
+      const surfaces = array(item.surfaces, 5)
+      if (new Set(surfaces).size !== surfaces.length || surfaces.some(surface => !['vestibular', 'lingual', 'mesial', 'distal', 'occlusal'].includes(String(surface)))) invalid('Superficies dentales no válidas.')
+      return { tooth: item.tooth, condition: item.condition, surfaces, notes: text(item.notes, 'Notas de pieza', 1500) } as ClinicalRecord['odontogram'][number]
+    }),
+    budget: array(source.budget, 1000).map(value => {
+      const item = object(value)
+      if (!Number.isInteger(item.quantity) || Number(item.quantity) < 1 || Number(item.quantity) > 100) invalid('Cantidad de servicios no válida.')
+      const service = text(item.service, 'Servicio', 200), id = text(item.id, 'Identificador', 100)
+      if (!service || !id) invalid('El servicio y su identificador son obligatorios.')
+      return { id, service, tooth: text(item.tooth, 'Piezas', 80), quantity: Number(item.quantity), unitPrice: amount(item.unitPrice, 'Costo unitario') }
+    }),
+    evolution: array(source.evolution, 10000).map(value => {
+      const item = object(value)
+      const id = text(item.id, 'Identificador', 100), treatment = text(item.treatment, 'Tratamiento realizado'), dentist = text(item.dentist, 'Profesional', 150)
+      if (!id || !treatment || !dentist) invalid('Completa el tratamiento y el profesional de cada evolución.')
+      return { id, date: date(item.date, 'Fecha de atención'), treatment, dentist, payment: amount(item.payment, 'Abono') }
+    })
+  }
+  if (new Set(record.budget.map(item => item.id)).size !== record.budget.length || new Set(record.evolution.map(item => item.id)).size !== record.evolution.length) invalid('Hay identificadores duplicados en la historia clínica.')
+  return record
+}
+export function validatePatient(value: unknown): Omit<Patient, 'id' | 'version' | 'updatedAt' | 'createdAt'> {
+  const input = object(value)
+  const name = text(input.name, 'Nombre', 100)
+  if (name.length < 2) invalid('Ingresa el nombre completo del paciente.')
+  const documentType = input.documentType ?? 'DNI', status = input.status ?? 'consulta', allergy = input.medicationAllergy ?? 'unknown'
+  if (typeof documentType !== 'string' || !['DNI', 'CE', 'Pasaporte', 'Otro'].includes(documentType)) invalid('Tipo de documento no válido.')
+  if (typeof status !== 'string' || !['activo', 'alta', 'consulta', 'en proceso', 'evaluacion', 'inactivo'].includes(status)) invalid('Estado del paciente no válido.')
+  if (typeof allergy !== 'string' || !['unknown', 'yes', 'no'].includes(allergy)) invalid('Estado de alergias no válido.')
+  const dni = text(input.dni, 'Documento', 20).toUpperCase()
+  if (dni && documentType === 'DNI' && !/^\d{8}$/.test(dni)) invalid('El DNI debe tener 8 dígitos.')
+  const allergyDetails = allergy === 'yes' ? text(input.allergyDetails, 'Alergias', 500) : ''
+  if (allergy === 'yes' && !allergyDetails) invalid('Indica a qué medicamento es alérgico el paciente.')
+  const email = text(input.email, 'Correo', 150)
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid('Correo electrónico no válido.')
+  if (!Number.isInteger(input.painScore ?? 0)) invalid('EVA debe ser un entero entre 0 y 10.')
+  const record = input.clinicalRecord == null ? undefined : clinical(input.clinicalRecord)
+  return {
+    name, birthday: date(input.birthday, 'Fecha de nacimiento'), dni, documentType: documentType as Patient['documentType'], status: status as Patient['status'],
+    phone: text(input.phone, 'Celular', 20), email, address: text(input.address, 'Dirección', 250), referralSource: text(input.referralSource, 'Origen', 100),
+    diagnosis: record?.diagnosis ?? text(input.diagnosis, 'Diagnóstico', 250), diagnosisDetail: record?.diagnosisDetail ?? text(input.diagnosisDetail, 'Detalle del diagnóstico'),
+    history: text(input.history, 'Antecedentes personales'), occupation: text(input.occupation, 'Ocupación', 100), painScore: amount(input.painScore ?? 0, 'EVA', 10),
+    civilStatus: text(input.civilStatus, 'Estado civil', 100), landline: text(input.landline, 'Teléfono fijo', 20), origin: text(input.origin, 'Procedencia', 150),
+    familyHistory: text(input.familyHistory, 'Antecedentes familiares'), medicationAllergy: allergy as Patient['medicationAllergy'], allergyDetails, clinicalRecord: record
+  }
+}

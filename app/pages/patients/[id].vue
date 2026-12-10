@@ -7,8 +7,10 @@ import { formatDate } from '~/composables/useDentalDashboard'
 definePageMeta({ key: route => route.path })
 const route = useRoute()
 const { patients, today } = useDentalDashboard()
+const patientStore = usePatientStore()
+const saving = ref(false)
 const patient = computed(() => patients.value.find(item => item.id === Number(route.params.id)))
-if (!patient.value) throw createError({ statusCode: 404, statusMessage: 'Paciente no encontrado' })
+if (!patient.value) throw createError({ statusCode: patientStore.loadError.value ? 503 : 404, statusMessage: patientStore.loadError.value ? 'No se pudo cargar la historia clínica desde Supabase' : 'Paciente no encontrado' })
 useHead(() => ({ title: `Historia clínica · ${patient.value?.name ?? 'Paciente'} | CRM Dental` }))
 const draft = ref<ClinicalRecord>(JSON.parse(JSON.stringify(patient.value.clinicalRecord ?? createClinicalRecord(today.value, patient.value))))
 const savedSnapshot = ref(JSON.stringify(draft.value))
@@ -26,21 +28,25 @@ const error = ref('')
 const total = computed(() => budgetCents(draft.value.budget))
 const paid = computed(() => paymentCents(draft.value.evolution))
 const recordNumber = computed(() => `HC-${String(patient.value?.id ?? '').padStart(6, '0')}`)
-function saveRecord() {
+async function saveRecord() {
+  if (saving.value) return
   error.value = ''
   if (!draft.value.date || draft.value.date > today.value) { error.value = 'Indica una fecha de historia clínica válida, hasta hoy.'; return }
   if (!patient.value) return
-  patient.value.clinicalRecord = JSON.parse(JSON.stringify(draft.value))
-  patient.value.diagnosis = draft.value.diagnosis.trim()
-  patient.value.diagnosisDetail = draft.value.diagnosisDetail.trim()
-  savedSnapshot.value = JSON.stringify(draft.value)
-  notice.value = 'Historia clínica guardada en esta sesión. Los datos se reinician al recargar.'
+  const submitted = JSON.stringify(draft.value)
+  saving.value = true
+  try {
+    const saved = await patientStore.update(patient.value.id, { clinicalRecord: JSON.parse(submitted) })
+    if (JSON.stringify(draft.value) === submitted) draft.value = JSON.parse(JSON.stringify(saved.clinicalRecord))
+    savedSnapshot.value = JSON.stringify(saved.clinicalRecord)
+    notice.value = 'Historia clínica guardada en Supabase.'
+  } catch (cause) { error.value = patientErrorMessage(cause) } finally { saving.value = false }
 }
 function patientSaved(updated: Patient) {
   draft.value.diagnosis = updated.diagnosis ?? ''
   draft.value.diagnosisDetail = updated.diagnosisDetail ?? ''
   savedSnapshot.value = JSON.stringify({ ...JSON.parse(savedSnapshot.value), diagnosis: draft.value.diagnosis, diagnosisDetail: draft.value.diagnosisDetail })
-  notice.value = 'Datos del paciente actualizados en esta sesión.'
+  notice.value = 'Datos del paciente actualizados en Supabase.'
 }
 </script>
 
@@ -53,12 +59,12 @@ function patientSaved(updated: Patient) {
     <section class="card clinical-patient-header">
       <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
         <div class="d-flex align-items-center gap-3"><span class="clinical-patient-avatar"><i class="bx bx-user" aria-hidden="true" /></span><div><span class="clinical-record-number">{{ recordNumber }}</span><h2>{{ patient.name }}</h2><p class="mb-0 text-muted">{{ patient.documentType ?? 'DNI' }}: {{ patient.dni || 'No registrado' }} · {{ patientAge(patient.birthday, today) }} años</p></div></div>
-        <div class="clinical-save-actions"><span :class="dirty ? 'text-warning' : 'text-muted'">{{ dirty ? 'Cambios sin guardar' : 'Sin cambios pendientes' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty" @click="saveRecord"><i class="bx bx-save me-1" aria-hidden="true" />Guardar historia clínica</button></div>
+        <div class="clinical-save-actions"><span :class="dirty ? 'text-warning' : 'text-muted'">{{ dirty ? 'Cambios sin guardar' : 'Sin cambios pendientes' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveRecord"><i class="bx bx-save me-1" aria-hidden="true" />Guardar historia clínica</button></div>
       </div>
     </section>
     <div v-if="patient.medicationAllergy === 'yes'" class="alert alert-danger" role="note"><strong><i class="bx bx-error-circle me-1" aria-hidden="true" />Alergia a medicamentos:</strong> {{ patient.allergyDetails || 'Especificar en datos del paciente' }}</div>
     <div v-else class="clinical-allergy-note"><i class="bx bx-info-circle me-1" aria-hidden="true" />{{ patient.medicationAllergy === 'no' ? 'Alergias a medicamentos: el paciente refiere que no.' : 'Alergias a medicamentos: no registradas.' }}</div>
-    <p class="demo-note">Ficha de demostración basada en tu formato físico. Los registros duran durante la navegación y se reinician al recargar.</p>
+    <p class="demo-note">Ficha basada en tu formato físico. Los registros confirmados se guardan en Supabase.</p>
     <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
     <p v-if="error" class="alert alert-danger" role="alert">{{ error }}</p>
     <nav class="clinical-nav" aria-label="Secciones de la historia clínica"><button v-for="item in tabs" :key="item.id" type="button" :class="{ active: tab === item.id }" :aria-pressed="tab === item.id" @click="tab = item.id"><i :class="item.icon" aria-hidden="true" />{{ item.label }}</button></nav>
@@ -103,6 +109,6 @@ function patientSaved(updated: Patient) {
       <div class="clinical-finance-summary"><div><span>Presupuesto total</span><strong>{{ money(total) }}</strong></div><div><span>Abonos registrados</span><strong>{{ money(paid) }}</strong></div><div><span>{{ total - paid < 0 ? 'Saldo a favor' : 'Saldo pendiente' }}</span><strong>{{ money(Math.abs(total - paid)) }}</strong></div></div>
       <section class="card"><div class="card-body"><ClinicalEvolution v-model="draft.evolution" :total="total" :today="today" :dentist="draft.dentist" /></div></section>
     </div>
-    <div v-if="tab !== 'data'" class="clinical-bottom-actions"><span class="text-muted">{{ dirty ? 'Guarda los cambios de las secciones de la historia.' : 'No hay cambios pendientes en la historia.' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty" @click="saveRecord">Guardar historia clínica</button></div>
+    <div v-if="tab !== 'data'" class="clinical-bottom-actions"><span class="text-muted">{{ dirty ? 'Guarda los cambios de las secciones de la historia.' : 'No hay cambios pendientes en la historia.' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveRecord">Guardar historia clínica</button></div>
   </div>
 </template>

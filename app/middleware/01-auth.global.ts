@@ -7,4 +7,8 @@ export default defineNuxtRouteMiddleware(async to => {
   if (session.user && to.path === '/login') {
     return navigateTo('/', { replace: true })
   }
+  if (session.user) {
+    const store = usePatientStore()
+    if (!store.loaded.value) await store.load()
+  }
 })

@@ -2,6 +2,7 @@
 const collapsed = ref(false)
 const mobileOpen = ref(false)
 const desktop = ref(true)
+const patientStore = usePatientStore()
 const expanded = computed(() => desktop.value ? !collapsed.value : mobileOpen.value)
 useHead(() => ({ bodyAttrs: {
   'data-sidebar': 'dark',
@@ -33,7 +34,10 @@ onMounted(() => {
     <AppSidebar @navigate="closeSidebar()" />
     <div class="main-content">
       <main id="main-content" class="page-content" tabindex="-1">
-        <div class="container-fluid"><slot /></div>
+        <div class="container-fluid">
+          <div v-if="patientStore.loadError.value" class="alert alert-warning" role="alert"><strong>No se pudieron cargar los pacientes de Supabase.</strong><p class="mb-2">{{ patientStore.loadError.value }}</p><button type="button" class="btn btn-sm btn-outline-dark" @click="patientStore.load()">Reintentar conexión</button></div>
+          <slot />
+        </div>
       </main>
       <footer class="footer">
         <div class="container-fluid d-flex justify-content-between flex-wrap gap-2">

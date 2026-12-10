@@ -1,0 +1,75 @@
+import type { Patient } from '../../app/types/dashboard'
+import { PatientDataError, validatePatient } from './patient-validation.ts'
+
+interface PatientRow { id: number; data_json: Record<string, unknown>; created_on: string; updated_at: string; version: number }
+interface SupabaseConfig { url: string; secretKey: string }
+const table = 'crm_dental_patients'
+
+function hydrate(row: PatientRow): Patient {
+  if (!Number.isSafeInteger(row.id) || row.id < 1 || !row.data_json || !Number.isInteger(row.version)) throw new PatientDataError(502, 'Supabase devolvió un registro no válido.')
+  return { ...row.data_json, id: row.id, createdAt: row.created_on, updatedAt: row.updated_at, version: row.version } as Patient
+}
+function privateKey(key: string) {
+  if (key.startsWith('sb_secret_')) return true
+  try { return JSON.parse(Buffer.from(key.split('.')[1] ?? '', 'base64url').toString()).role === 'service_role' } catch { return false }
+}
+export function supabasePatients(config: SupabaseConfig, fetcher: typeof fetch = fetch) {
+  let base: URL
+  try { base = new URL(config.url) } catch { throw new PatientDataError(503, 'Configura la URL del proyecto Supabase.') }
+  if (base.protocol !== 'https:' && !(base.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(base.hostname))) throw new PatientDataError(503, 'La URL de Supabase debe usar HTTPS.')
+  if (!config.secretKey || !privateKey(config.secretKey)) throw new PatientDataError(503, 'Falta NUXT_SUPABASE_SECRET_KEY: utiliza una clave privada de servidor, nunca una clave publicable.')
+  async function request(query: Record<string, string>, method = 'GET', body?: unknown, count = false) {
+    const url = new URL(`/rest/v1/${table}`, base.origin)
+    url.search = new URLSearchParams(query).toString()
+    const headers: Record<string, string> = { apikey: config.secretKey, Accept: 'application/json', Prefer: count ? 'count=exact' : 'return=representation' }
+    if (config.secretKey.startsWith('eyJ')) headers.Authorization = `Bearer ${config.secretKey}`
+    if (body !== undefined) headers['Content-Type'] = 'application/json'
+    let response: Response
+    try { response = await fetcher(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(15000) }) } catch { throw new PatientDataError(503, 'No se pudo conectar con Supabase. Inténtalo nuevamente.') }
+    const data = await response.json().catch(() => null)
+    if (!response.ok) {
+      if (data?.code === '23505') throw new PatientDataError(409, 'Ya existe un paciente con ese tipo y número de documento.')
+      if (data?.code === 'PGRST205' || data?.code === '42P01') throw new PatientDataError(503, 'Falta crear las tablas de pacientes. Ejecuta la migración SQL en Supabase.')
+      if ([401, 403].includes(response.status)) throw new PatientDataError(503, 'Supabase rechazó la clave privada o los permisos del servidor.')
+      throw new PatientDataError(502, 'Supabase no pudo completar la operación de pacientes.')
+    }
+    if (!Array.isArray(data)) throw new PatientDataError(502, 'Respuesta no válida de Supabase.')
+    return { rows: data as PatientRow[], total: Number(response.headers.get('content-range')?.split('/')[1] ?? NaN) }
+  }
+  const get = async (id: number) => {
+    const { rows } = await request({ id: `eq.${id}`, select: '*', limit: '1' })
+    return rows[0] ? hydrate(rows[0]) : undefined
+  }
+  return {
+    async list() {
+      const result: Patient[] = []
+      for (;;) {
+        const { rows, total } = await request({ select: '*', order: 'id.desc', offset: String(result.length), limit: '1000' }, 'GET', undefined, true)
+        result.push(...rows.map(hydrate))
+        if (!rows.length || (Number.isFinite(total) ? result.length >= total : rows.length < 1000)) return result
+      }
+    },
+    get,
+    async create(input: unknown) {
+      const data = validatePatient(input)
+      const { rows } = await request({ select: '*' }, 'POST', { name: data.name, birthday: data.birthday, document_type: data.documentType, document_number: data.dni, status: data.status, data_json: data })
+      if (!rows[0]) throw new PatientDataError(502, 'Supabase no confirmó el registro del paciente.')
+      return hydrate(rows[0])
+    },
+    async update(id: number, changes: Partial<Patient>, version: number) {
+      const current = await get(id)
+      if (!current) throw new PatientDataError(404, 'Paciente no encontrado.')
+      if (current.version !== version) throw new PatientDataError(409, 'El paciente cambió en otra sesión. Recarga antes de guardar.')
+      const merged = { ...current, ...changes }
+      if (!Object.hasOwn(changes, 'clinicalRecord') && current.clinicalRecord) {
+        merged.clinicalRecord = { ...current.clinicalRecord }
+        if (Object.hasOwn(changes, 'diagnosis')) merged.clinicalRecord.diagnosis = changes.diagnosis ?? ''
+        if (Object.hasOwn(changes, 'diagnosisDetail')) merged.clinicalRecord.diagnosisDetail = changes.diagnosisDetail ?? ''
+      }
+      const data = validatePatient(merged)
+      const { rows } = await request({ id: `eq.${id}`, version: `eq.${version}`, select: '*' }, 'PATCH', { name: data.name, birthday: data.birthday, document_type: data.documentType, document_number: data.dni, status: data.status, data_json: data, version: version + 1 })
+      if (!rows[0]) throw new PatientDataError(409, 'El paciente cambió durante el guardado. Recarga antes de guardar.')
+      return hydrate(rows[0])
+    }
+  }
+}

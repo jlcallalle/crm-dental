@@ -5,6 +5,8 @@ import type { Patient, PatientStatus } from '~/types/dashboard'
 
 useHead({ title: 'Pacientes | CRM Dental' })
 const { today, patients, appointments } = useDentalDashboard()
+const patientStore = usePatientStore()
+const changingStatus = ref(false)
 const search = ref('')
 const diagnosisFilter = ref('')
 const monthFilter = ref('')
@@ -57,9 +59,13 @@ function sortBy(key: string) {
   sortKey.value = key
   page.value = 1
 }
-function changeStatus(patient: Patient, event: Event) {
-  patient.status = (event.target as HTMLSelectElement).value as PatientStatus
-  notice.value = `Estado de ${patient.name}: ${statusInfo(patient.status).label}.`
+async function changeStatus(patient: Patient, event: Event) {
+  const select = event.target as HTMLSelectElement
+  changingStatus.value = true
+  try {
+    const saved = await patientStore.update(patient.id, { status: select.value as PatientStatus })
+    notice.value = `Estado de ${saved.name}: ${statusInfo(saved.status).label}. Guardado en Supabase.`
+  } catch (cause) { select.value = patient.status ?? 'activo'; notice.value = patientErrorMessage(cause) } finally { changingStatus.value = false }
 }
 function downloadReport() {
   // Quote all CSV cells and neutralize spreadsheet formulas in user-entered text.
@@ -122,10 +128,10 @@ function downloadReport() {
                   <td>{{ age(patient) }}</td>
                   <td><span class="sessions-count-badge">{{ appointmentCount(patient.id) }}</span></td>
                   <td>{{ patient.dni || '—' }}</td><td>{{ patient.phone || '—' }}</td>
-                  <td><div class="patient-status-select-wrap" :class="statusInfo(patient.status).className"><select class="patient-status-select" :value="patient.status ?? 'activo'" :aria-label="`Estado de ${patient.name}`" @change="changeStatus(patient, $event)"><option v-for="status in patientStatuses" :key="status.value" :value="status.value" :selected="(patient.status ?? 'activo') === status.value">{{ status.label }}</option></select><i class="bx bx-chevron-down" aria-hidden="true" /></div></td>
+                  <td><div class="patient-status-select-wrap" :class="statusInfo(patient.status).className"><select class="patient-status-select" :disabled="changingStatus" :value="patient.status ?? 'activo'" :aria-label="`Estado de ${patient.name}`" @change="changeStatus(patient, $event)"><option v-for="status in patientStatuses" :key="status.value" :value="status.value" :selected="(patient.status ?? 'activo') === status.value">{{ status.label }}</option></select><i class="bx bx-chevron-down" aria-hidden="true" /></div></td>
                   <td class="text-end"><NuxtLink :to="`/patients/${patient.id}`" class="btn btn-sm btn-light me-1" :aria-label="`Abrir historia clínica de ${patient.name}`" title="Historia clínica"><i class="bx bx-file" aria-hidden="true" /></NuxtLink><button class="btn btn-sm action-menu-toggle" type="button" :aria-label="`Ver datos de ${patient.name}`" title="Ver datos del paciente" @click="selectedPatient = patient"><i class="mdi mdi-dots-horizontal" aria-hidden="true" /></button></td>
                 </tr>
-                <tr v-if="!matches.length"><td colspan="9" class="text-center py-5 text-muted">No se encontraron pacientes con estos filtros.</td></tr>
+                <tr v-if="!matches.length"><td colspan="9" class="text-center py-5 text-muted">{{ patientStore.loadError.value ? 'No se pudieron cargar los pacientes.' : 'No se encontraron pacientes con estos filtros.' }}</td></tr>
               </tbody>
             </table>
           </div>
@@ -136,7 +142,7 @@ function downloadReport() {
           </div>
         </div>
       </section>
-      <p class="demo-note">Datos de demostración. Los cambios se mantienen al navegar y se reinician al recargar.</p>
+      <p class="demo-note">Los pacientes y sus historias clínicas se guardan en Supabase al confirmar cada formulario.</p>
     </div></div>
     <DentalDialog v-if="selectedPatient" :title="selectedPatient.name" @close="selectedPatient = null">
       <dl class="appointment-detail patient-details">

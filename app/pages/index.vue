@@ -71,8 +71,8 @@ function changeStatus(id: number, event: Event) {
 <template>
   <div class="home-page">
     <div class="page-title-box d-flex align-items-center justify-content-between"><h4 class="mb-0 font-size-18">Dashboard</h4><span class="dashboard-breadcrumb">Clínica <i class="bx bx-chevron-right" aria-hidden="true" /> Dashboard</span></div>
-    <div class="home-header"><div><h1>Hola, Administrador <span aria-hidden="true">👋</span></h1><p class="text-capitalize">{{ dateLabel(today) }}</p></div><span class="demo-badge"><span /> Vista de demostración</span></div>
-    <p class="demo-note">Un resumen de tu clínica dental. Los datos son ficticios y los cambios duran hasta recargar la página.</p>
+    <div class="home-header"><div><h1>Hola, Administrador <span aria-hidden="true">👋</span></h1><p class="text-capitalize">{{ dateLabel(today) }}</p></div><span class="demo-badge"><span /> Gestión de tu clínica</span></div>
+    <p class="demo-note">Pacientes e historias clínicas conectados a Supabase. La agenda de citas todavía es temporal.</p>
     <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
     <div class="metric-grid" aria-label="Resumen del día seleccionado">
       <DashboardMetric :value="agenda.length" label="Citas del día" icon="bx bx-calendar" color="green" />

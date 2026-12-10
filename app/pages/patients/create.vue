@@ -13,7 +13,7 @@ useHead({ title: 'Nuevo paciente | CRM Dental' })
             <PatientForm />
           </div>
         </section>
-        <p class="demo-note">Datos de demostración. Los cambios se reinician al recargar.</p>
+        <p class="demo-note">El paciente quedará registrado en Supabase al guardar el formulario.</p>
       </div>
     </div>
   </div>

@@ -3,6 +3,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   runtimeConfig: {
+    supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || '',
+    supabaseSecretKey: '',
     adminUsername: 'admin',
     adminPassword: '54123',
     sessionPassword: ''

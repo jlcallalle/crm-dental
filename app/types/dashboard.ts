@@ -37,6 +37,8 @@ export interface Patient {
   medicationAllergy?: 'unknown' | 'yes' | 'no'
   allergyDetails?: string
   clinicalRecord?: ClinicalRecord
+  version?: number
+  updatedAt?: string
 }
 
 export interface Appointment {
