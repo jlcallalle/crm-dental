@@ -17,7 +17,9 @@ export default defineNuxtConfig({
     '~/assets/theme/css/sidebar.css',
     '~/assets/css/dental.css',
     '~/assets/css/clinical.css',
-    '~/assets/css/odontogram.css'
+    '~/assets/css/odontogram.css',
+    '~/assets/theme/css/app-pages-calendar-index-vue.css',
+    '~/assets/css/calendar.css'
   ],
   app: {
     head: {

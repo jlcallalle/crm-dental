@@ -2,6 +2,7 @@
 import { appointmentStatuses } from '~/types/dashboard'
 import type { AppointmentStatus } from '~/types/dashboard'
 import { formatDate, shiftDate } from '~/composables/useDentalDashboard'
+import { appointmentConflict, durationMinutes } from '~/utils/calendar'
 
 const { today, patients, appointments, patientName, freeSlots } = useDentalDashboard()
 const currentUser = useCurrentUser()
@@ -59,7 +60,7 @@ function changeStatus(id: number, event: Event) {
   const item = appointments.value.find(item => item.id === id)
   const status = (event.target as HTMLSelectElement).value as AppointmentStatus
   if (!item) return
-  if (!['cancelada', 'no_asistio'].includes(status) && appointments.value.some(other => other.id !== id && other.date === item.date && other.time === item.time && !['cancelada', 'no_asistio'].includes(other.status))) {
+  if (appointmentConflict(appointments.value, { ...item, status })) {
     (event.target as HTMLSelectElement).value = item.status
     notice.value = 'Ese horario ya tiene una cita activa. Selecciona otro horario antes de reactivarla.'
     return
@@ -77,7 +78,7 @@ function changeStatus(id: number, event: Event) {
     <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
     <div class="metric-grid" aria-label="Resumen del día seleccionado">
       <DashboardMetric :value="agenda.length" label="Citas del día" icon="bx bx-calendar" color="green" />
-      <DashboardMetric :value="`${activeAgenda.length} h`" label="Tiempo de atención" icon="bx bx-time-five" color="orange" />
+      <DashboardMetric :value="`${activeAgenda.reduce((sum, item) => sum + durationMinutes(item), 0)} min`" label="Tiempo de atención" icon="bx bx-time-five" color="orange" />
       <DashboardMetric :value="new Set(activeAgenda.map(item => item.patientId)).size" label="Pacientes agendados" icon="bx bx-group" color="red" />
     </div>
     <div class="main-dashboard-grid">

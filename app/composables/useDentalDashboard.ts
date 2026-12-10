@@ -1,4 +1,5 @@
 import type { Appointment } from '~/types/dashboard'
+import { availableTimes } from '~/utils/calendar'
 
 // UTC date arithmetic keeps server and browser rendering identical, regardless of device timezone.
 export function shiftDate(date: string, days: number) {
@@ -19,9 +20,9 @@ export function useDentalDashboard() {
   const appointments = useState<Appointment[]>('dental-appointments', () => [])
   const patientName = (id: number) => patients.value.find(patient => patient.id === id)?.name ?? 'Paciente'
   const slots = ['09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00']
-  function freeSlots(date: string) {
-    if (new Date(`${date}T12:00:00Z`).getUTCDay() === 0) return []
-    return slots.filter(time => !appointments.value.some(item => item.date === date && item.time === time && !['cancelada', 'no_asistio'].includes(item.status)))
+  function freeSlots(date: string, dentist = '', duration = 60, excludeId?: number) {
+    const available = availableTimes(appointments.value, date, dentist, duration, excludeId)
+    return dentist || duration !== 60 || excludeId !== undefined ? available : slots.filter(time => available.includes(time))
   }
   return { today, patients, appointments, patientName, freeSlots }
 }

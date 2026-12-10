@@ -60,9 +60,15 @@ El administrador `santoyomalca12@gmail.com` se creó desde **Authentication → 
 - `/patients/:id`: historia clínica estomatológica del paciente, accesible desde su nombre en el listado.
 - `/appointments`: listado de citas con filtros.
 - `/appointments/create`: registro de citas; al guardar vuelve a `/appointments`.
-- `/calendar`: agenda filtrada por día.
+- `/calendar`: calendario de citas con vistas de día, semana y mes.
 
 El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `/?panel=patients`, `/?panel=patient` y `/?panel=appointment` redirigen a sus rutas actuales. La selección de fecha y horario desde el dashboard se comparte con el formulario de citas durante la navegación.
+
+## Agenda / Calendario
+
+La interfaz reutiliza la vista de `theme-mininal/calendar/index.html` y su CSS adaptado al módulo dental. La semana se presenta de lunes a domingo con tarjetas por estado, resaltado de hoy, navegación anterior/siguiente y botón Hoy. Incluye filtros por odontólogo y estado, selección de fecha y un resumen del período con citas, minutos, pacientes únicos, días con citas y estados. La vista diaria muestra citas con acceso a su detalle e historia clínica. La vista mensual combina un calendario compacto a la izquierda con el listado de citas del mes a la derecha; al seleccionar un día se abre su agenda.
+
+Desde Nueva cita o el signo + de un día se abre el formulario. Al pulsar una cita se puede consultar su detalle, cambiar el estado, abrir la historia clínica o editar/reprogramar. La duración admite 15, 30, 45, 60, 90 y 120 minutos; se previenen solapamientos del mismo odontólogo. Se mantiene el horario de lunes a sábado de 9:00 a 20:00 con pausa de 12:00 a 14:00. El listado de citas y el dashboard comparten esta agenda temporal; todavía no se guarda en Supabase ni se comparte entre sesiones. `npm run test:calendar` verifica rangos, navegación, disponibilidad, solapamientos y contadores sin datos reales.
 
 ## Organización
 

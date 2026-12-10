@@ -1,0 +1,96 @@
+/* Interacciones y adaptación dental sobre la vista Calendar de theme-mininal. */
+.calendar-page .calendar-secondary-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.calendar-page .calendar-secondary-filters label {
+  display: block;
+  color: #5b607d;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.calendar-page .calendar-color-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-left: auto;
+  padding-bottom: 10px;
+  font-size: 11px;
+  color: #5b607d;
+}
+.calendar-page .calendar-color-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.calendar-page .calendar-color-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.calendar-page .calendar-grid-scroll { overflow-x: auto; margin-bottom: 24px; border-radius: 10px; }
+.calendar-page .week-layout { margin-bottom: 0; }
+.calendar-page .calendar-week-heading { position: relative; }
+.calendar-page .calendar-add-day {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 23px;
+  height: 23px;
+  border: 0;
+  border-radius: 5px;
+  color: #8a8fa7;
+  background: transparent;
+}
+.calendar-page .calendar-add-day:hover { background: #eefbf8; color: #0f766e; }
+.calendar-page .calendar-add-day:disabled { opacity: .25; }
+.calendar-page .empty-action:disabled { cursor: default; }
+.calendar-page .empty-action:disabled:hover { border-color: transparent; background: transparent; color: #5b607d; }
+.calendar-page .session-chip { width: 100%; text-align: left; cursor: pointer; }
+.calendar-page .session-chip:hover { filter: brightness(.98); }
+.calendar-page .session-chip .visually-hidden { position: absolute; }
+.calendar-page .month-layout { align-items: start; }
+.calendar-page .month-mini-card { min-width: 0; }
+.calendar-page .mini-day { justify-self: center; }
+.calendar-page .mini-day.today.hasSessions { outline: 2px solid #68d4c1; outline-offset: 2px; }
+.calendar-page .calendar-mini-help { color: #8a8fa7; font-size: 11px; margin: 22px 0 0; }
+.calendar-page .calendar-count { color: #8a8fa7; font-size: 13px; margin-left: 6px; }
+.calendar-page .month-sessions-card { min-width: 0; }
+.calendar-page .month-session-row { flex-wrap: wrap; }
+.calendar-page .session-avatar { flex-shrink: 0; }
+.calendar-page .session-info { min-width: 120px; }
+.calendar-page .session-info strong { overflow-wrap: anywhere; }
+.calendar-page .session-reason { white-space: normal; overflow-wrap: anywhere; }
+.calendar-page .day-card-heading { flex-wrap: wrap; }
+.calendar-page .inline-create-button:disabled { opacity: .5; }
+.calendar-page .calendar-number-mint { color: #68d4c1; }
+.calendar-page .calendar-number-orange { color: #f4a261; }
+.calendar-page .calendar-number-coral { color: #e76f51; }
+.calendar-page .calendar-number-purple { color: #a178f2; }
+.calendar-page .calendar-number-green { color: #009b78; }
+.calendar-page .calendar-number-blue { color: #2563eb; }
+.calendar-page .calendar-number-red { color: #d9480f; }
+.calendar-page .calendar-storage-note { display: flex; align-items: baseline; gap: 6px; color: #8a8fa7; font-size: 11px; margin: 15px 0; }
+.calendar-page .calendar-detail h3 { margin: 18px 0; font-size: 19px; }
+.calendar-page .calendar-detail dl > div { display: flex; justify-content: space-between; gap: 20px; padding: 11px 0; border-bottom: 1px solid #f0eeec; }
+.calendar-page .calendar-detail dt { font-size: 12px; color: #8a8fa7; font-weight: 500; }
+.calendar-page .calendar-detail dd { margin: 0; text-align: right; }
+.calendar-page .calendar-new { display: inline-flex; align-items: center; justify-content: center; padding: 10px 16px; border: 1px solid #6bd6c5; border-radius: 8px; color: #fff; background: #68d4c1; font-weight: 600; }
+.calendar-page button:focus-visible { outline: 3px solid #268bca; outline-offset: 3px; }
+@media (max-width: 1100px) {
+  .calendar-page .month-layout { grid-template-columns: 320px minmax(0, 1fr); overflow-x: visible; }
+  .calendar-page .calendar-color-legend { margin-left: 0; width: 100%; }
+}
+@media (max-width: 900px) {
+  .calendar-page .month-layout { grid-template-columns: 1fr; }
+  .calendar-page .month-mini-card { max-width: 420px; width: 100%; }
+}
+@media (max-width: 768px) {
+  .calendar-page .topbar-actions { width: 100%; }
+  .calendar-page .range-title { font-size: 18px; }
+  .calendar-page .calendar-secondary-filters > div:not(.calendar-color-legend) { min-width: 0; flex: 1; }
+  .calendar-page .session-info { flex-basis: calc(100% - 60px); }
+  .calendar-page .calendar-detail dl > div { flex-direction: column; gap: 4px; }
+  .calendar-page .calendar-detail dd { text-align: left; }
+}
+@media (max-width: 400px) {
+  .calendar-page .month-mini-card { padding: 16px; }
+  .calendar-page .mini-weekdays, .calendar-page .mini-grid { gap: 6px; }
+  .calendar-page .mini-day { width: 30px; height: 30px; }
+  .calendar-page .btn-session { padding: 0 12px; }
+}

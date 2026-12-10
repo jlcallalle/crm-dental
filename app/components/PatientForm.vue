@@ -10,7 +10,7 @@ const saving = ref(false)
 const patientForm = reactive({
   name: '', birthday: '', dni: '', phone: '', email: '', status: 'consulta' as PatientStatus,
   address: '', referralSource: 'unspecified', diagnosis: '', diagnosisDetail: '',
-  history: '', occupation: '', painScore: 0,
+  history: '', occupation: '',
   documentType: 'DNI' as NonNullable<Patient['documentType']>, civilStatus: '', landline: '',
   origin: '', familyHistory: '', medicationAllergy: 'unknown' as NonNullable<Patient['medicationAllergy']>, allergyDetails: ''
 })
@@ -86,14 +86,14 @@ async function createPatient() {
     </div>
     <div class="mb-3"><label for="patient-origin" class="form-label">Lugar de procedencia</label><input id="patient-origin" v-model="patientForm.origin" class="form-control" maxlength="150" /></div>
     <div class="mb-3">
+      <label class="form-label" for="patient-address">Dirección</label>
+      <input id="patient-address" v-model="patientForm.address" class="form-control" autocomplete="street-address" maxlength="250" />
+    </div>
+    <div class="mb-3">
       <label class="form-label" for="patient-status">Estado</label>
       <select id="patient-status" v-model="patientForm.status" class="form-select">
         <option v-for="status in patientStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
       </select>
-    </div>
-    <div class="mb-3">
-      <label class="form-label" for="patient-address">Dirección</label>
-      <input id="patient-address" v-model="patientForm.address" class="form-control" autocomplete="street-address" maxlength="250" />
     </div>
     <div class="mb-3">
       <label for="referralSource" class="form-label">¿Cómo nos conoció?</label>
@@ -130,11 +130,6 @@ async function createPatient() {
     <div class="mb-3">
       <label for="patient-occupation" class="form-label">Ocupación</label>
       <input id="patient-occupation" v-model="patientForm.occupation" class="form-control" maxlength="100" />
-    </div>
-    <div class="mb-3">
-      <label for="patient-pain" class="form-label">EVA</label>
-      <input id="patient-pain" v-model.number="patientForm.painScore" class="form-control" type="number" min="0" max="10" step="1" required aria-describedby="pain-help" />
-      <small id="pain-help" class="text-muted">Escala de dolor de 0 a 10.</small>
     </div>
     <p v-if="formError" class="text-danger" role="alert">{{ formError }}</p>
     <div class="d-flex gap-2">

@@ -156,7 +156,6 @@ function downloadReport() {
         <dt>Detalle de diagnóstico</dt><dd>{{ selectedPatient.diagnosisDetail || '—' }}</dd>
         <dt>Antecedentes</dt><dd>{{ selectedPatient.history || '—' }}</dd>
         <dt>Ocupación</dt><dd>{{ selectedPatient.occupation || '—' }}</dd>
-        <dt>EVA</dt><dd>{{ selectedPatient.painScore ?? '—' }}</dd>
       </dl>
     </DentalDialog>
   </div>

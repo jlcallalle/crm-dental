@@ -59,7 +59,7 @@ after(async () => {
 })
 
 test('private pages and APIs reject anonymous and forged sessions', async () => {
-  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create']) {
+  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create', '/calendar']) {
     const response = await request(path); assert.equal(response.status, 302, path); assert.equal(response.headers.get('location'), '/login')
   }
   for (const path of ['/api/users', '/api/patients']) assert.equal((await request(path)).status, 401)
@@ -80,7 +80,7 @@ test('administrator login, list, create and protected pages work without leaking
   const cookie = cookieOf(response); assert.ok(cookie)
   const session = await (await request('/api/auth/session', { headers: { cookie } })).json()
   assert.equal(session.profile.role, 'admin'); assert.equal(session.user, 'admin@example.test')
-  for (const path of ['/', '/users', '/users/create', '/patients']) assert.equal((await request(path, { headers: { cookie } })).status, 200, path)
+  for (const path of ['/', '/users', '/users/create', '/patients', '/calendar']) assert.equal((await request(path, { headers: { cookie } })).status, 200, path)
   const listed = await (await request('/api/users', { headers: { cookie } })).json()
   assert.equal(listed.users.length, 2)
   const created = await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nuevo personal', email: 'new@example.test', password, role: 'staff' }) })
