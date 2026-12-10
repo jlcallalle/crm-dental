@@ -65,9 +65,18 @@ function dentalEntry(value: unknown): OdontogramEntry {
     return { status: current, reason, professional, date }
   })
   if (item.status !== current) invalid('El estado del registro no coincide con su historial.')
+  let reset: OdontogramEntry['reset']
+  if (item.reset !== undefined) {
+    const value = object(item.reset)
+    const date = timestamp(value.date, 'Fecha de restablecimiento')
+    const professional = text(value.professional, 'Profesional de restablecimiento', 150)
+    const reason = text(value.reason, 'Motivo de restablecimiento', 1500)
+    if (!professional || !reason || (previousDate && date < previousDate)) invalid('El restablecimiento requiere motivo, profesional y una fecha posterior al registro.')
+    reset = { date, professional, reason }
+  }
   return { id, kind: item.kind as OdontogramEntry['kind'], condition: item.condition as OdontogramEntry['condition'], procedure,
     createdAt, surfaces: dentalSurfaces(item.surfaces), notes: text(item.notes, 'Notas odontológicas', 1500),
-    professional: text(item.professional, 'Profesional', 150), status: current, history }
+    professional: text(item.professional, 'Profesional', 150), status: current, history, ...(reset ? { reset } : {}) }
 }
 function clinical(value: unknown): ClinicalRecord {
   const source = object(value)

@@ -3,6 +3,7 @@ import { isAnterior, isRight, isUpper } from './odontogram.ts'
 
 export const wholeToothConditions: ToothCondition[] = ['missing', 'crown', 'endodontics', 'implant', 'unerupted']
 export function toothAppearance(entries: OdontogramEntry[]) {
+  entries = entries.filter(entry => !entry.reset)
   const findings = entries.filter(entry => entry.kind === 'finding' && entry.status === 'active')
   const has = (condition: ToothCondition) => findings.some(entry => entry.condition === condition)
   return {

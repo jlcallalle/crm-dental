@@ -16,7 +16,7 @@ export const findingOptions: { value: ToothCondition; label: string; color: stri
 ]
 export const frequentProcedures = ['Restauración con resina', 'Endodoncia', 'Corona', 'Exodoncia', 'Sellante', 'Profilaxis', 'Implante']
 export const statusLabels: Record<OdontogramStatus, string> = { active: 'Vigente', resolved: 'Resuelto', discarded: 'Descartado', planned: 'Pendiente', in_progress: 'En curso', completed: 'Completado', cancelled: 'Cancelado' }
-export const isCurrent = (entry: OdontogramEntry) => ['active', 'planned', 'in_progress'].includes(entry.status)
+export const isCurrent = (entry: OdontogramEntry) => !entry.reset && ['active', 'planned', 'in_progress'].includes(entry.status)
 export const isUpper = (tooth: number) => [1, 2, 5, 6].includes(Math.floor(tooth / 10))
 export const isRight = (tooth: number) => [1, 4, 5, 8].includes(Math.floor(tooth / 10))
 export const isAnterior = (tooth: number) => tooth % 10 <= 3
@@ -61,19 +61,27 @@ export function upsertEntries(records: ToothRecord[], tooth: number, entries: Od
   return [...records.filter(item => item.tooth !== tooth), replacement]
 }
 export function transitionEntry(entry: OdontogramEntry, status: OdontogramStatus, reason: string, professional: string, date: string): OdontogramEntry {
+  if (entry.reset) throw new Error('Este registro pertenece al historial de una pieza restablecida.')
   const allowed = entry.kind === 'finding' ? entry.status === 'active' ? ['resolved', 'discarded'] : [] : entry.status === 'planned' ? ['in_progress', 'completed', 'cancelled'] : entry.status === 'in_progress' ? ['completed', 'cancelled'] : []
   if (!allowed.includes(status) || !reason.trim() || !professional.trim()) throw new Error('Completa el motivo y el profesional para un cambio de estado válido.')
   return { ...entry, status, history: [...entry.history, { status, date, reason: reason.trim(), professional: professional.trim() }] }
 }
+export function resetTooth(records: ToothRecord[], tooth: number, professional: string, date: string): ToothRecord[] {
+  if (!professional.trim()) throw new Error('Se requiere un profesional para restablecer la pieza.')
+  const entries = entriesFor(records, tooth).map(entry => entry.reset || (!isCurrent(entry) && entry.status !== 'completed') ? entry : {
+    ...entry, reset: { date, professional: professional.trim(), reason: 'Restablecimiento manual de la pieza.' }
+  })
+  return upsertEntries(records, tooth, entries)
+}
 // Existing findings remain visible when a planned treatment is completed. Resolving a
 // finding is an explicit clinical action, not an automatic consequence of a treatment.
 export function surfaceColor(entries: OdontogramEntry[], surface?: ToothSurface) {
-  const findings = entries.filter(entry => entry.kind === 'finding' && entry.status === 'active' && (!surface || !entry.surfaces.length || entry.surfaces.includes(surface)))
+  const findings = entries.filter(entry => !entry.reset && entry.kind === 'finding' && entry.status === 'active' && (!surface || !entry.surfaces.length || entry.surfaces.includes(surface)))
   if (findings.some(entry => ['caries', 'fracture'].includes(entry.condition))) return '#f2a2a8'
   if (findings.some(entry => ['missing', 'unerupted'].includes(entry.condition))) return '#cbd5e1'
   if (findings.some(entry => ['restoration', 'crown', 'endodontics', 'implant'].includes(entry.condition))) return '#bad4f6'
   if (findings.some(entry => entry.condition === 'healthy')) return '#bde5d9'
   if (findings.some(entry => entry.condition === 'extraction')) return '#f3b88e'
-  if (entries.some(entry => entry.kind === 'treatment' && entry.status === 'completed' && (!surface || !entry.surfaces.length || entry.surfaces.includes(surface)))) return '#bad4f6'
+  if (entries.some(entry => !entry.reset && entry.kind === 'treatment' && entry.status === 'completed' && (!surface || !entry.surfaces.length || entry.surfaces.includes(surface)))) return '#bad4f6'
   return '#fff'
 }

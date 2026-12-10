@@ -18,6 +18,7 @@ export interface OdontogramEntry {
   createdAt: string
   status: OdontogramStatus
   history: OdontogramEvent[]
+  reset?: { date: string; professional: string; reason: string }
 }
 
 export interface ToothRecord {

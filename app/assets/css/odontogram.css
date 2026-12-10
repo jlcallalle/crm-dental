@@ -65,6 +65,8 @@
 .od-previews svg { display:block; height:105px; width:100%; }
 .od-previews span { display:block; font-size:10px; text-transform:uppercase; font-weight:600; letter-spacing:.3px; color:#7185a2; }
 .od-kind { width:100%; margin-top:16px; }
+.od-reset-piece { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; margin-top:12px; padding:8px 12px; border:1px solid #ccd9e7; border-radius:8px; color:#526b85; background:#f8fafc; }
+.od-reset-piece:hover { border-color:#0f7f76; color:#0f7f76; background:#eff8f5; }
 .od-kind button { flex:1; padding:7px; }
 .od-large-surfaces { width:142px; margin:32px auto 24px; }
 .od-whole { display:flex; justify-content:center; }

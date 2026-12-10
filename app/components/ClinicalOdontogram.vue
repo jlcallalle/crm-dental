@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ToothRecord, ToothCondition, ToothSurface, OdontogramEntry, OdontogramStatus } from '~/types/clinical'
-import { dentitionGroups, entriesFor, entryLabel, findingOptions, formatOdontogramDate, frequentProcedures, isCurrent, isUpper, isAnterior, statusLabels, surfacesLabel, toothName, transitionEntry, upsertEntries } from '~/utils/odontogram'
+import { dentitionGroups, entriesFor, entryLabel, findingOptions, formatOdontogramDate, frequentProcedures, isCurrent, isUpper, isAnterior, resetTooth, statusLabels, surfacesLabel, toothName, transitionEntry, upsertEntries } from '~/utils/odontogram'
 import type { Dentition } from '~/utils/odontogram'
 import { wholeToothConditions } from '~/utils/tooth-appearance'
 const props = defineProps<{ modelValue: ToothRecord[]; persist?: (records: ToothRecord[]) => Promise<void>; disabled?: boolean; patientName?: string; recordNumber?: string; dentist?: string }>()
@@ -30,14 +30,14 @@ const selectedEntries = computed(() => entriesFor(props.modelValue, selected.val
 const visibleEntries = computed(() => selectedEntries.value.filter(entry => showHistory.value || isCurrent(entry)))
 const allEntries = computed(() => props.modelValue.flatMap(tooth => entriesFor(props.modelValue, tooth.tooth).map(entry => ({ tooth: tooth.tooth, entry }))))
 const summary = computed(() => allEntries.value.filter(({ entry }) => showHistory.value || isCurrent(entry)))
-const activeCount = computed(() => allEntries.value.filter(({ entry }) => entry.kind === 'finding' && entry.status === 'active').length)
+const activeCount = computed(() => allEntries.value.filter(({ entry }) => entry.kind === 'finding' && isCurrent(entry)).length)
 const pendingCount = computed(() => allEntries.value.filter(({ entry }) => entry.kind === 'treatment' && isCurrent(entry)).length)
 const professionals = computed(() => [...new Set([currentUser.value?.name, props.dentist, professional.value].filter(Boolean))] as string[])
 const locked = computed(() => busy.value || !!props.disabled)
 const wholeFinding = computed(() => kind.value === 'finding' && wholeToothConditions.includes(condition.value))
 watch(wholeFinding, value => { if (value) surfaces.value = [] })
-const canRegister = computed(() => !locked.value && (kind.value === 'finding' || !!procedure.value.trim()))
-const label = computed(() => kind.value === 'finding' ? findingOptions.find(item => item.value === condition.value)?.label ?? '' : procedure.value.trim() || 'Procedimiento sin indicar')
+const canRegister = computed(() => !locked.value && (kind.value === 'finding' ? condition.value !== 'unrecorded' : !!procedure.value.trim()))
+const label = computed(() => kind.value === 'finding' ? findingOptions.find(item => item.value === condition.value)?.label ?? 'Selecciona un hallazgo' : procedure.value.trim() || 'Procedimiento sin indicar')
 const roots = (tooth: number) => isAnterior(tooth) ? 1 : tooth % 10 <= 5 && tooth < 50 ? 2 : isUpper(tooth) ? 3 : 2
 const count = (tooth: number) => entriesFor(props.modelValue, tooth).filter(isCurrent).length
 const pending = (tooth: number) => entriesFor(props.modelValue, tooth).some(item => item.kind === 'treatment' && isCurrent(item))
@@ -95,6 +95,16 @@ async function saveChange() {
   if (await commit(upsertEntries(props.modelValue, selected.value, selectedEntries.value.map(item => item.id === entry.id ? replacement : item)))) change.value = null
 }
 function print() { window.print() }
+async function resetSelectedTooth() {
+  if (locked.value) return
+  if (selectedEntries.value.some(entry => !entry.reset && (isCurrent(entry) || entry.status === 'completed'))) {
+    const actor = currentUser.value?.name || props.dentist || professional.value
+    if (!actor?.trim()) { error.value = 'Indica el profesional responsable antes de restablecer la pieza.'; return }
+    if (!await commit(resetTooth(props.modelValue, selected.value, actor, new Date().toISOString()))) return
+  }
+  surfaces.value = []; notes.value = ''; procedure.value = ''; condition.value = 'unrecorded'; kind.value = 'finding'
+  message.value = props.persist ? `Pieza ${selected.value} restablecida. Sin patologías vigentes; historial conservado.` : 'Pieza restablecida. Guarda la historia clínica para conservar el cambio.'
+}
 </script>
 
 <template>
@@ -138,13 +148,14 @@ function print() { window.print() }
           <div class="od-card-heading"><div><h2 id="od-summary-title">Resumen de la boca</h2><p>{{ showHistory ? 'Todos los hallazgos y tratamientos' : 'Hallazgos vigentes y tratamientos pendientes' }} · toca una pieza para abrirla</p></div><button class="od-text-button" type="button" :aria-pressed="showHistory" @click="showHistory = !showHistory">{{ showHistory ? 'Solo vigentes' : 'Ver historial' }}</button></div>
           <div class="od-summary-counts"><span><strong>{{ activeCount }}</strong> hallazgos vigentes</span><span><strong>{{ pendingCount }}</strong> tratamientos pendientes</span></div>
           <p v-if="!summary.length" class="od-empty">Aún no hay registros{{ showHistory ? '' : ' vigentes' }}. Abre una pieza y registra lo que encuentres.</p>
-          <div v-else class="od-table-scroll"><table class="od-table"><thead><tr><th>Pieza</th><th>Registro</th><th>Caras</th><th>Estado</th><th>Profesional</th><th>Fecha</th></tr></thead><tbody><tr v-for="item in summary" :key="`${item.tooth}-${item.entry.id}`"><td><button class="od-piece-link" type="button" @click="selectTooth(item.tooth)">{{ item.tooth }}</button></td><td><strong>{{ entryLabel(item.entry) }}</strong><small>{{ item.entry.kind === 'finding' ? 'Hallazgo' : 'Tratamiento' }}</small></td><td>{{ surfacesLabel(item.entry.surfaces,item.tooth) }}</td><td><span class="od-state" :class="`od-state-${item.entry.status}`">{{ statusLabels[item.entry.status] }}</span></td><td>{{ item.entry.professional || 'Sin asignar' }}</td><td>{{ date(item.entry.createdAt) }}</td></tr></tbody></table></div>
+          <div v-else class="od-table-scroll"><table class="od-table"><thead><tr><th>Pieza</th><th>Registro</th><th>Caras</th><th>Estado</th><th>Profesional</th><th>Fecha</th></tr></thead><tbody><tr v-for="item in summary" :key="`${item.tooth}-${item.entry.id}`"><td><button class="od-piece-link" type="button" @click="selectTooth(item.tooth)">{{ item.tooth }}</button></td><td><strong>{{ entryLabel(item.entry) }}</strong><small>{{ item.entry.kind === 'finding' ? 'Hallazgo' : 'Tratamiento' }}</small></td><td>{{ surfacesLabel(item.entry.surfaces,item.tooth) }}</td><td><span class="od-state" :class="`od-state-${item.entry.status}`">{{ item.entry.reset ? 'Restablecido' : statusLabels[item.entry.status] }}</span></td><td>{{ item.entry.professional || 'Sin asignar' }}</td><td>{{ date(item.entry.createdAt) }}</td></tr></tbody></table></div>
         </section>
       </main>
       <aside class="od-card od-editor" aria-label="Ficha de la pieza">
         <div class="od-editor-heading"><button type="button" class="od-icon-button" :disabled="locked" aria-label="Pieza anterior" @click="move(-1)"><i class="bx bx-chevron-left" /></button><div><h2>Pieza {{ selected }}</h2><p>{{ toothName(selected) }}</p></div><button type="button" class="od-icon-button" :disabled="locked" aria-label="Pieza siguiente" @click="move(1)"><i class="bx bx-chevron-right" /></button></div>
         <div class="od-editor-body">
           <div class="od-previews"><div><OdontogramToothPreview :tooth="selected" :entries="selectedEntries" view="occlusal" /><span>Oclusal</span></div><div><OdontogramToothPreview :tooth="selected" :entries="selectedEntries" view="vestibular" /><span>Vestibular</span></div></div>
+          <button class="od-reset-piece" type="button" :disabled="locked" @click="resetSelectedTooth"><i class="bx bx-reset" aria-hidden="true" />Restablecer pieza {{ selected }}</button>
           <div class="od-segment od-kind" role="group" aria-label="Tipo de registro"><button type="button" :class="{ active: kind === 'finding' }" :aria-pressed="kind === 'finding'" :disabled="locked" @click="kind = 'finding'">Hallazgo</button><button type="button" :class="{ active: kind === 'treatment' }" :aria-pressed="kind === 'treatment'" :disabled="locked" @click="kind = 'treatment'">Tratamiento</button></div>
           <div class="od-large-surfaces" :class="{ 'od-whole-finding': wholeFinding }"><OdontogramSurfaces :tooth="selected" :entries="selectedEntries" :selected="surfaces" labels :disabled="locked || wholeFinding" @select="toggleSurface" /></div>
           <div class="od-whole"><button type="button" :class="{ active: !surfaces.length }" :aria-pressed="!surfaces.length" :disabled="locked" @click="surfaces = []">Pieza completa</button></div>
@@ -158,10 +169,10 @@ function print() { window.print() }
           </fieldset></form>
           <section class="od-piece-records"><div class="od-records-heading"><h3>En esta pieza</h3><button type="button" class="od-text-button" :aria-pressed="showHistory" @click="showHistory = !showHistory">{{ showHistory ? 'Solo vigentes' : 'Ver historial' }}</button></div>
             <p v-if="!visibleEntries.length" class="od-empty">Sin {{ showHistory ? 'registros' : 'hallazgos vigentes ni tratamientos' }} para esta pieza.</p>
-            <article v-for="entry in visibleEntries" :key="entry.id" class="od-entry"><div class="od-entry-title"><strong>{{ entryLabel(entry) }}</strong><span class="od-state" :class="`od-state-${entry.status}`">{{ statusLabels[entry.status] }}</span></div><p>{{ surfacesLabel(entry.surfaces, selected) }}</p><p v-if="entry.notes" class="od-entry-notes">{{ entry.notes }}</p><small>{{ date(entry.createdAt) }}<template v-if="entry.professional"> · {{ entry.professional }}</template></small>
-              <div v-if="entry.kind === 'finding' && entry.status === 'active'" class="od-entry-actions"><button type="button" :disabled="locked" @click="requestChange(entry,'resolved')">Resolver</button><button type="button" :disabled="locked" @click="requestChange(entry,'discarded')">Descartar</button></div>
+            <article v-for="entry in visibleEntries" :key="entry.id" class="od-entry"><div class="od-entry-title"><strong>{{ entryLabel(entry) }}</strong><span class="od-state" :class="`od-state-${entry.status}`">{{ entry.reset ? 'Restablecido' : statusLabels[entry.status] }}</span></div><p>{{ surfacesLabel(entry.surfaces, selected) }}</p><p v-if="entry.notes" class="od-entry-notes">{{ entry.notes }}</p><small>{{ date(entry.createdAt) }}<template v-if="entry.professional"> · {{ entry.professional }}</template></small>
+              <div v-if="entry.kind === 'finding' && isCurrent(entry)" class="od-entry-actions"><button type="button" :disabled="locked" @click="requestChange(entry,'resolved')">Resolver</button><button type="button" :disabled="locked" @click="requestChange(entry,'discarded')">Descartar</button></div>
               <div v-if="entry.kind === 'treatment' && isCurrent(entry)" class="od-entry-actions"><button v-if="entry.status === 'planned'" type="button" :disabled="locked" @click="requestChange(entry,'in_progress')">Iniciar</button><button type="button" :disabled="locked" @click="requestChange(entry,'completed')">Completar</button><button type="button" :disabled="locked" @click="requestChange(entry,'cancelled')">Cancelar</button></div>
-              <ol v-if="showHistory && entry.history.length" class="od-timeline"><li v-for="(event,i) in entry.history" :key="i"><strong>{{ statusLabels[event.status] }}</strong><span>{{ event.reason }}</span><small>{{ date(event.date) }} · {{ event.professional }}</small></li></ol>
+              <ol v-if="showHistory && (entry.history.length || entry.reset)" class="od-timeline"><li v-for="(event,i) in entry.history" :key="i"><strong>{{ statusLabels[event.status] }}</strong><span>{{ event.reason }}</span><small>{{ date(event.date) }} · {{ event.professional }}</small></li><li v-if="entry.reset"><strong>Restablecido</strong><span>{{ entry.reset.reason }}</span><small>{{ date(entry.reset.date) }} · {{ entry.reset.professional }}</small></li></ol>
             </article>
           </section>
           <p class="od-keyboard-help">Usa ‹ › o las flechas del teclado para recorrer las piezas. Los cambios de estado requieren un motivo y se conservan en el historial.</p>
