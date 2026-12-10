@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { createError, setHeader, readBody, getHeader, getRouterParam } from 'h3'
-import { dentalSession, sameOriginRequest } from './auth'
+import { requireDentalUser, sameOriginRequest } from './auth'
 import { supabasePatients } from '../data/supabase-patients'
 import { PatientDataError } from '../data/patient-validation'
 
@@ -12,8 +12,7 @@ export async function patientOperation<T>(operation: () => T | Promise<T>): Prom
 }
 export async function authorizedPatients(event: H3Event) {
   setHeader(event, 'Cache-Control', 'no-store')
-  const session = await dentalSession(event)
-  if (!session.data.username) throw createError({ statusCode: 401, message: 'Inicia sesión para acceder a los pacientes.' })
+  await requireDentalUser(event)
   const config = useRuntimeConfig(event)
   return patientOperation(() => supabasePatients({ url: config.supabaseUrl, secretKey: config.supabaseSecretKey }))
 }

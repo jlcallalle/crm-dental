@@ -22,7 +22,7 @@ async function login() {
     await navigateTo('/', { replace: true })
   } catch (cause) {
     const status = (cause as { statusCode?: number }).statusCode
-    error.value = status === 401 ? 'Usuario o contraseña incorrectos. Inténtalo nuevamente.' : 'No se pudo iniciar sesión. Inténtalo nuevamente.'
+    error.value = status === 401 ? 'Correo o contraseña incorrectos. Inténtalo nuevamente.' : status === 403 ? 'Esta cuenta no tiene acceso al CRM Dental.' : status === 429 ? 'Demasiados intentos. Espera unos minutos.' : 'No se pudo iniciar sesión. Inténtalo nuevamente.'
   } finally {
     pending.value = false
   }
@@ -61,8 +61,8 @@ async function login() {
                 <div class="p-2">
                   <form class="form-horizontal" :aria-busy="pending" @submit.prevent="login">
           <div class="mb-3">
-            <label for="login-user" class="form-label">Usuario</label>
-            <input id="login-user" v-model="username" class="form-control" autocomplete="username" placeholder="Ingresa tu usuario" required maxlength="100" :disabled="pending" autocapitalize="none" spellcheck="false" />
+            <label for="login-user" class="form-label">Correo electrónico</label>
+            <input id="login-user" v-model="username" class="form-control" type="email" autocomplete="username" placeholder="nombre@correo.com" required maxlength="254" :disabled="pending" autocapitalize="none" spellcheck="false" />
           </div>
           <div class="mb-3">
             <label for="login-password" class="form-label">Contraseña</label>

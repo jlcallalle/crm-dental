@@ -9,7 +9,8 @@ export interface AuthUser {
   user_metadata?: Record<string, unknown>
 }
 export class AuthDataError extends Error {
-  constructor(public statusCode: number, message: string) { super(message) }
+  statusCode: number
+  constructor(statusCode: number, message: string) { super(message); this.statusCode = statusCode }
 }
 export function crmRole(user: AuthUser): DentalRole | null {
   // user_metadata is editable by the user and must never grant access.

@@ -2,6 +2,7 @@
 defineEmits<{ navigate: [] }>()
 const patientsOpen = ref(true)
 const agendaOpen = ref(true)
+const currentUser = useCurrentUser()
 </script>
 
 <template>
@@ -9,6 +10,7 @@ const agendaOpen = ref(true)
     <nav id="sidebar-menu" class="h-100">
       <ul id="side-menu" class="metismenu list-unstyled">
         <li class="menu-title">Menú principal</li>
+        <li v-if="currentUser?.role === 'admin'"><NuxtLink to="/users" class="waves-effect" @click="$emit('navigate')"><i class="bx bx-group" aria-hidden="true" /><span>Usuarios</span></NuxtLink></li>
         <li><NuxtLink to="/" class="waves-effect" aria-label="Dashboard" @click="$emit('navigate')"><i class="bx bx-home-circle" aria-hidden="true" /><span>Dashboard</span></NuxtLink></li>
         <li :class="{ 'mm-active': patientsOpen }">
           <a href="#patients-menu" role="button" class="has-arrow sidebar-toggle-link" :aria-expanded="patientsOpen" aria-controls="patients-menu" aria-label="Pacientes" @click.prevent="patientsOpen = !patientsOpen" @keydown.space.prevent="patientsOpen = !patientsOpen"><i class="bx bx-user" aria-hidden="true" /><span>Pacientes</span></a>

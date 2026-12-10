@@ -9,7 +9,9 @@
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test:clinical": "node --test tests/clinical.test.mjs",
-    "test:supabase": "node --test tests/supabase-patients.test.mjs"
+    "test:supabase": "node --test tests/supabase-patients.test.mjs",
+    "test:users": "node --test tests/supabase-auth.test.mjs",
+    "test:auth": "node --test tests/auth.integration.test.mjs"
   },
   "dependencies": {
     "nuxt": "^4.7.1",

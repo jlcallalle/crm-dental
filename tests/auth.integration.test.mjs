@@ -1,64 +1,105 @@
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import { test, before, after } from 'node:test'
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 
-// Run against a running Nuxt server: node --test tests/auth.integration.test.mjs
-const baseURL = process.env.TEST_BASE_URL || 'http://localhost:3000'
-const request = (path, options = {}) => fetch(`${baseURL}${path}`, {
-  redirect: 'manual', signal: AbortSignal.timeout(15000), ...options
+const users = new Map([
+  ['admin-test', { id: 'admin-test', email: 'admin@example.test', app_metadata: { crm_dental_role: 'admin' }, user_metadata: { name: 'Administrador de prueba' } }],
+  ['staff-test', { id: 'staff-test', email: 'staff@example.test', app_metadata: { crm_dental_role: 'staff' } }],
+  ['outsider-test', { id: 'outsider-test', email: 'outsider@example.test', user_metadata: { crm_dental_role: 'admin' } }]
+])
+let child, upstream, baseURL, output = ''
+const password = 'local-test-password'
+const reply = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
+const request = (path, options = {}) => fetch(`${baseURL}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(15000), ...options })
+const signIn = (email = 'admin@example.test', pass = password, extra = {}) => request('/api/auth/login', {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: email, password: pass, ...extra })
 })
-const credentials = { username: 'admin', password: '54123' }
-const signIn = (body = credentials, headers = {}) => request('/api/auth/login', {
-  method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body)
-})
-
-test('private pages redirect to login and forged cookies do not authenticate', async () => {
-  for (const path of ['/', '/patients', '/patients/create', '/patients/1', '/appointments', '/calendar']) {
-    const response = await request(path)
-    assert.equal(response.status, 302, path)
-    assert.equal(response.headers.get('location'), '/login', path)
+const cookieOf = response => response.headers.getSetCookie().find(cookie => cookie.startsWith('crm-dental-session=') && !cookie.startsWith('crm-dental-session=;'))?.split(';')[0]
+before(async () => {
+  upstream = createServer(async (req, res) => {
+    let text = ''; for await (const chunk of req) text += chunk
+    const body = text ? JSON.parse(text) : null
+    const url = new URL(req.url, 'http://localhost')
+    if (url.pathname === '/auth/v1/token') {
+      const user = [...users.values()].find(user => user.email === body?.email)
+      return reply(res, user && body.password === password ? 200 : 400, user && body.password === password ? { user, access_token: 'not-exposed' } : { code: 'invalid_credentials' })
+    }
+    if (url.pathname === '/auth/v1/admin/users' && req.method === 'GET') return reply(res, 200, { users: [...users.values()] })
+    if (url.pathname === '/auth/v1/admin/users' && req.method === 'POST') {
+      const user = { id: 'created-test', ...body }; users.set(user.id, user); return reply(res, 200, user)
+    }
+    if (url.pathname.startsWith('/auth/v1/admin/users/')) {
+      const user = users.get(url.pathname.split('/').at(-1)); return reply(res, user ? 200 : 404, user ?? {})
+    }
+    if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, [])
+    reply(res, 404, {})
+  })
+  upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening')
+  const reservation = createServer(); reservation.listen(0, '127.0.0.1'); await once(reservation, 'listening')
+  const port = reservation.address().port; await new Promise(resolve => reservation.close(resolve))
+  baseURL = `http://127.0.0.1:${port}`
+  child = spawn(process.execPath, ['.output/server/index.mjs'], { windowsHide: true, env: {
+    ...process.env, PORT: String(port), HOST: '127.0.0.1',
+    NUXT_SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`,
+    NUXT_SUPABASE_SECRET_KEY: 'sb_secret_integration_fake', NUXT_SESSION_PASSWORD: 'local-integration-secret-not-production-123456789'
+  }, stdio: ['ignore', 'pipe', 'pipe'] })
+  child.stdout.on('data', chunk => { output += chunk }); child.stderr.on('data', chunk => { output += chunk })
+  for (let attempt = 0; attempt < 80; attempt++) {
+    if (child.exitCode !== null) throw Error(output)
+    try { if ((await request('/api/auth/session')).ok) return } catch {}
+    await new Promise(resolve => setTimeout(resolve, 250))
   }
-  const response = await request('/api/auth/session', { headers: { cookie: 'crm-dental-session=admin' } })
-  assert.deepEqual(await response.json(), { user: null })
+  throw Error(`Server did not start: ${output}`)
+})
+after(async () => {
+  if (child && child.exitCode === null) { child.kill(); await once(child, 'exit') }
+  if (upstream) await new Promise(resolve => upstream.close(resolve))
 })
 
-test('invalid credentials and foreign origins are rejected', async () => {
-  assert.equal((await signIn({ username: 'admin', password: 'incorrect' })).status, 401)
-  assert.equal((await signIn({ username: 'another-user', password: '54123' })).status, 401)
-  assert.equal((await signIn({}, {})).status, 401)
-  assert.equal((await signIn(credentials, { origin: 'https://foreign.example' })).status, 403)
+test('private pages and APIs reject anonymous and forged sessions', async () => {
+  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create']) {
+    const response = await request(path); assert.equal(response.status, 302, path); assert.equal(response.headers.get('location'), '/login')
+  }
+  for (const path of ['/api/users', '/api/patients']) assert.equal((await request(path)).status, 401)
+  const result = await request('/api/auth/session', { headers: { cookie: 'crm-dental-session=admin' } })
+  assert.equal((await result.json()).user, null)
 })
-
-test('remember session can be disabled without losing authentication', async () => {
-  const response = await signIn({ ...credentials, remember: false })
-  assert.equal(response.status, 200)
-  const cookie = response.headers.getSetCookie().find(value => value.startsWith('crm-dental-session=') && !value.startsWith('crm-dental-session=;'))
-  assert.ok(cookie)
-  assert.doesNotMatch(cookie, /Expires=|Max-Age=/i)
-  assert.deepEqual(await (await request('/api/auth/session', { headers: { cookie: cookie.split(';')[0] } })).json(), { user: 'admin' })
+test('login validates credentials and rejects user-editable fake roles', async () => {
+  assert.equal((await signIn('admin@example.test', 'incorrect')).status, 401)
+  assert.equal((await signIn('admin', '54123')).status, 401)
+  assert.equal((await signIn('outsider@example.test')).status, 403)
+  const response = await request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://foreign.example' }, body: JSON.stringify({ username: 'admin@example.test', password }) })
+  assert.equal(response.status, 403)
 })
-
-test('login creates an HttpOnly session, opens dashboard, and logout removes access', async () => {
-  const response = await signIn()
-  assert.equal(response.status, 200)
-  assert.deepEqual(await response.json(), { user: 'admin' })
-  const sessionCookie = response.headers.getSetCookie().find(cookie => cookie.startsWith('crm-dental-session=') && cookie.includes('Expires='))
-  assert.ok(sessionCookie)
-  assert.match(sessionCookie, /HttpOnly/i)
-  assert.match(sessionCookie, /SameSite=Lax/i)
-  const cookie = sessionCookie.split(';')[0]
-  assert.deepEqual(await (await request('/api/auth/session', { headers: { cookie } })).json(), { user: 'admin' })
-  const dashboard = await request('/', { headers: { cookie } })
-  assert.equal(dashboard.status, 200)
-  assert.match(await dashboard.text(), /Hola, Administrador/)
-  const loginPage = await request('/login', { headers: { cookie } })
-  assert.equal(loginPage.status, 302)
-  assert.equal(loginPage.headers.get('location'), '/')
-  const logout = await request('/api/auth/logout', { method: 'POST', headers: { cookie } })
-  assert.equal(logout.status, 200)
-  const clearedCookie = logout.headers.getSetCookie().find(value => value.startsWith('crm-dental-session='))
-  assert.ok(clearedCookie)
-  assert.equal(clearedCookie.split(';')[0], 'crm-dental-session=')
-  const protectedPage = await request('/patients', { headers: { cookie: clearedCookie.split(';')[0] } })
-  assert.equal(protectedPage.status, 302)
-  assert.equal(protectedPage.headers.get('location'), '/login')
+test('administrator login, list, create and protected pages work without leaking credentials', async () => {
+  const response = await signIn(); assert.equal(response.status, 200)
+  const setCookie = response.headers.getSetCookie().find(cookie => cookie.includes('HttpOnly'))
+  assert.match(setCookie, /SameSite=Lax/i)
+  const cookie = cookieOf(response); assert.ok(cookie)
+  const session = await (await request('/api/auth/session', { headers: { cookie } })).json()
+  assert.equal(session.profile.role, 'admin'); assert.equal(session.user, 'admin@example.test')
+  for (const path of ['/', '/users', '/users/create', '/patients']) assert.equal((await request(path, { headers: { cookie } })).status, 200, path)
+  const listed = await (await request('/api/users', { headers: { cookie } })).json()
+  assert.equal(listed.users.length, 2)
+  const created = await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nuevo personal', email: 'new@example.test', password, role: 'staff' }) })
+  assert.equal(created.status, 200); const data = await created.json(); assert.equal(data.role, 'staff'); assert.equal(data.password, undefined)
+  const short = await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Nuevo', email: 'short@example.test', password: '54123', role: 'admin' }) })
+  assert.equal(short.status, 400)
+  const foreign = await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json', origin: 'https://foreign.example' }, body: '{}' })
+  assert.equal(foreign.status, 403)
+  assert.equal((await request('/api/auth/logout', { method: 'POST', headers: { cookie } })).status, 200)
+})
+test('staff cannot list or create users; revoked roles invalidate existing sessions', async () => {
+  const response = await signIn('staff@example.test', password, { remember: false }); assert.equal(response.status, 200)
+  const cookie = cookieOf(response); assert.ok(cookie)
+  const setCookie = response.headers.getSetCookie().find(value => value.startsWith(cookie))
+  assert.doesNotMatch(setCookie, /Expires=|Max-Age=/i)
+  assert.equal((await request('/api/patients', { headers: { cookie } })).status, 200)
+  assert.equal((await request('/api/users', { headers: { cookie } })).status, 403)
+  assert.equal((await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status, 403)
+  assert.equal((await request('/users', { headers: { cookie } })).status, 302)
+  users.get('staff-test').app_metadata = {}
+  assert.equal((await request('/api/patients', { headers: { cookie } })).status, 401)
 })

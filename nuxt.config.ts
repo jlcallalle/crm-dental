@@ -5,8 +5,6 @@ export default defineNuxtConfig({
   runtimeConfig: {
     supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || '',
     supabaseSecretKey: '',
-    adminUsername: 'admin',
-    adminPassword: '54123',
     sessionPassword: ''
   },
   css: [

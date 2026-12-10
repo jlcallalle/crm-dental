@@ -29,7 +29,7 @@ Se utiliza el proyecto existente; no se crea otro proyecto ni se usa SQLite. La 
 2. Conserva `NUXT_PUBLIC_SUPABASE_URL` en `.env` y añade `NUXT_SUPABASE_SECRET_KEY` con una clave privada `sb_secret_...` del mismo proyecto. También se admite una clave JWT `service_role` heredada. Una clave `sb_publishable_...` no permite el acceso privado del servidor con el login actual.
 3. Reinicia `npm run dev`. En producción, configura además `NUXT_SUPABASE_URL` con la URL del proyecto.
 
-El secreto solo está en la configuración privada de Nuxt: nunca debe estar en una variable `NUXT_PUBLIC_*`. La clave publicable es opcional para este flujo; los formularios llaman al servidor Nuxt, que comprueba la sesión antes de consultar Supabase. No se concede acceso directo a `anon` ni a `authenticated`, porque el login actual es de Nuxt y no de Supabase Auth.
+El secreto solo está en la configuración privada de Nuxt: nunca debe estar en una variable `NUXT_PUBLIC_*`. La clave publicable es opcional para este flujo; los formularios llaman al servidor Nuxt, que comprueba la sesión y el rol antes de consultar Supabase. Los pacientes se consultan a través de las API privadas del CRM; no se concede acceso directo a `anon` ni a `authenticated`.
 
 Las API son `GET/POST /api/patients` y `GET/PATCH /api/patients/:id`. Se validan los campos, los documentos duplicados y las versiones para no sobrescribir cambios de otra sesión. La historia completa, el odontograma, presupuesto y evolución se guardan en `data_json` (JSONB), junto con los campos indexados del paciente.
 
@@ -37,14 +37,24 @@ Las API son `GET/POST /api/patients` y `GET/PATCH /api/patients/:id`. Se validan
 
 ## Acceso
 
-Abre `/login` e ingresa con el usuario `admin` y la contraseña `54123`. Al iniciar sesión se abre el dashboard. Todas las páginas del CRM requieren sesión; el menú del usuario permite cerrarla.
+Abre `/login` e ingresa con el correo y contraseña de una cuenta de Supabase Auth autorizada para el CRM. El usuario fijo `admin` se ha reemplazado por cuentas individuales. Al iniciar sesión se abre el dashboard. Todas las páginas del CRM requieren sesión; el menú del usuario permite cerrarla.
 
-Las credenciales se validan en el servidor. La sesión usa una cookie cifrada HttpOnly de ocho horas. Puedes cambiar las credenciales con `NUXT_ADMIN_USERNAME` y `NUXT_ADMIN_PASSWORD`. Configura `NUXT_SESSION_PASSWORD` con un secreto aleatorio de al menos 32 caracteres para conservar las sesiones entre reinicios o compartirlas entre instancias; sin configurarlo se genera un secreto temporal al iniciar el servidor. Usa HTTPS en el despliegue para que la cookie sea Secure.
+Supabase Auth valida las credenciales y almacena las contraseñas. Nuxt conserva únicamente el identificador del usuario en una cookie cifrada HttpOnly de ocho horas. En cada solicitud protegida se comprueban el rol y bloqueo actuales contra Auth. Configura `NUXT_SESSION_PASSWORD` con un secreto aleatorio de al menos 32 caracteres para conservar las sesiones entre reinicios o compartirlas entre instancias; sin configurarlo se genera un secreto temporal al iniciar el servidor. Usa HTTPS en el despliegue para que la cookie sea Secure.
+
+## Usuarios
+
+`/users` lista cuentas del CRM y `/users/create` permite crearlas. Solo el administrador puede acceder a estas rutas y a `GET/POST /api/users`. El rol se guarda en `app_metadata.crm_dental_role`, editable únicamente por el servidor: `admin` gestiona cuentas y pacientes, `staff` accede a pacientes, dashboard y agenda. Las cuentas sin este atributo no acceden al CRM, aunque pertenezcan al mismo proyecto Supabase. Nunca se usan roles enviados desde el navegador para autorizar solicitudes.
+
+Los usuarios se guardan en **Supabase → Authentication → Users**, no en una tabla pública. No hace falta una migración nueva. El formulario requiere nombre, correo, contraseña de al menos ocho caracteres y rol; activa la cuenta sin enviar correos. El administrador comparte las credenciales con la persona autorizada. El listado no expone contraseñas, tokens ni metadatos internos. La administración de roles y bloqueos de cuentas existentes puede realizarse desde Supabase Auth; el módulo actual incluye listado y creación.
+
+El administrador `santoyomalca12@gmail.com` se creó desde **Authentication → Users** y tiene `app_metadata.crm_dental_role = "admin"`. Se conserva la contraseña configurada allí. Las cuentas creadas directamente en Supabase necesitan ese atributo (`admin` o `staff`) para acceder al CRM; crear la cuenta por sí solo no concede permisos. Las pruebas de acceso usan un servidor Auth simulado aislado y nunca crean usuarios de prueba en Supabase.
 
 ## Rutas de los módulos
 
 - `/`: dashboard.
 - `/login`: inicio de sesión.
+- `/users`: listado de usuarios, solo administradores.
+- `/users/create`: creación de usuarios, solo administradores.
 - `/patients`: listado y búsqueda de pacientes.
 - `/patients/create`: registro de pacientes; al guardar vuelve a `/patients`.
 - `/patients/:id`: historia clínica estomatológica del paciente, accesible desde su nombre en el listado.
@@ -60,7 +70,7 @@ La historia clínica adapta la ficha física suministrada: afiliación, antecede
 
 Los cambios de la historia se confirman con **Guardar historia clínica**; los datos de afiliación tienen su propio botón de guardado. Una vez configurado Supabase, ambos se conservan en la nube. Los costos se ingresan manualmente. Los saldos se recalculan en orden cronológico sobre el presupuesto actual; no constituyen un libro contable histórico.
 
-Ejecuta `npm run test:clinical` para verificar cálculos, edades y numeración del odontograma. Con Nuxt en ejecución, `node --test tests/auth.integration.test.mjs` verifica el acceso a rutas protegidas.
+Ejecuta `npm run test:clinical` para verificar cálculos, edades y numeración del odontograma; `npm run test:users` verifica el adaptador de usuarios. Después de `npm run build`, `npm run test:auth` inicia servidores locales aislados para verificar sesiones, permisos y rutas protegidas.
 
 - `app/layouts/default.vue`: estructura principal y comportamiento del menú móvil.
 - `app/components/`: encabezado, navegación, indicadores y diálogo reutilizable.

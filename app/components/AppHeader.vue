@@ -6,11 +6,13 @@ const trigger = ref<HTMLButtonElement>()
 const open = ref(false)
 const signingOut = ref(false)
 const logoutError = ref('')
+const currentUser = useCurrentUser()
 async function logout() {
   signingOut.value = true
   logoutError.value = ''
   try {
     await $fetch('/api/auth/logout', { method: 'POST' })
+    clearNuxtData('dental-users')
     clearNuxtState(key => key.startsWith('dental-') || key === 'appointment-draft')
     await navigateTo('/login', { replace: true })
   } catch {
@@ -46,11 +48,11 @@ onMounted(() => {
       <div ref="dropdown" class="dropdown d-inline-block" @keydown.esc.stop="close()">
         <button id="page-header-user-dropdown" ref="trigger" type="button" class="btn header-item" :aria-expanded="open" aria-controls="page-header-user-menu" @click="open = !open">
           <img class="rounded-circle header-profile-user" src="/theme/images/users/usuario.png" alt="" />
-          <span class="d-none d-xl-inline-block ms-2">Administrador</span><i class="mdi mdi-chevron-down ms-1" aria-hidden="true" />
+          <span class="d-none d-xl-inline-block ms-2">{{ currentUser?.name || 'Usuario' }}</span><i class="mdi mdi-chevron-down ms-1" aria-hidden="true" />
           <span class="visually-hidden">Menú de usuario</span>
         </button>
         <div v-if="open" id="page-header-user-menu" class="dropdown-menu dropdown-menu-end show" aria-labelledby="page-header-user-dropdown">
-          <div class="dropdown-item-text"><strong>Administrador</strong><br /><small class="text-muted">Clínica dental · Demostración</small></div>
+          <div class="dropdown-item-text"><strong>{{ currentUser?.role === 'admin' ? 'Administrador' : 'Personal' }}</strong><br /><small class="text-muted">{{ currentUser?.email }}</small></div>
           <div class="dropdown-divider" />
           <p v-if="logoutError" class="dropdown-item-text text-danger small" role="alert">{{ logoutError }}</p>
           <button type="button" class="dropdown-item text-danger" :disabled="signingOut" @click="logout"><i class="bx bx-power-off me-2" aria-hidden="true" />{{ signingOut ? 'Cerrando sesión…' : 'Cerrar sesión' }}</button>

@@ -1,6 +1,7 @@
 export default defineNuxtRouteMiddleware(async to => {
   // Request-scoped fetch forwards the HttpOnly cookie during server rendering.
-  const session = await useRequestFetch()<{ user: string | null }>('/api/auth/session')
+  const session = await useRequestFetch()<{ user: string | null; profile: import('~/composables/useCurrentUser').CurrentUser | null }>('/api/auth/session')
+  useCurrentUser().value = session.profile
   if (!session.user && to.path !== '/login') {
     return navigateTo('/login', { replace: true })
   }
@@ -8,6 +9,7 @@ export default defineNuxtRouteMiddleware(async to => {
     return navigateTo('/', { replace: true })
   }
   if (session.user) {
+    if (to.path.startsWith('/users') && session.profile?.role !== 'admin') return navigateTo('/', { replace: true })
     const store = usePatientStore()
     if (!store.loaded.value) await store.load()
   }

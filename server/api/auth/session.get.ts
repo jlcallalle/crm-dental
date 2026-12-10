@@ -1,7 +1,7 @@
-import { dentalSession } from '../../utils/auth'
+import { currentDentalUser } from '../../utils/auth'
 
 export default defineEventHandler(async event => {
   setHeader(event, 'Cache-Control', 'no-store')
-  const session = await dentalSession(event)
-  return { user: session.data.username || null }
+  const profile = await currentDentalUser(event)
+  return { user: profile?.email || null, profile }
 })
