@@ -33,9 +33,19 @@ El secreto solo está en la configuración privada de Nuxt: nunca debe estar en 
 
 Las API son `GET/POST /api/patients` y `GET/PATCH /api/patients/:id`. Se validan los campos, los documentos duplicados y las versiones para no sobrescribir cambios de otra sesión. La historia completa, el odontograma, presupuesto y evolución se guardan en `data_json` (JSONB), junto con los campos indexados del paciente.
 
+En `/patients`, el menú de tres puntos permite abrir la historia clínica, editar la afiliación y eliminar del listado. La eliminación requiere confirmación y rol administrador: `DELETE /api/patients/:id` guarda una marca `deletedAt` en `data_json`, conservando historia y citas. El aviso permite deshacer mediante `POST /api/patients/:id/restore`; ambas operaciones verifican la versión. El personal consulta y edita, pero no elimina. No se necesita una migración adicional para esta eliminación lógica.
+
 `npm run test:supabase` prueba el adaptador con respuestas simuladas, sin usar claves reales ni escribir datos en el proyecto. `npm run test:clinical` comprueba los cálculos clínicos. Las pruebas locales no sustituyen la verificación del proyecto después de aplicar la migración y configurar la clave privada.
 
-## Acceso
+## Consulta de DNI
+
+En `/patients/create`, al elegir DNI e ingresar sus ocho dígitos se habilita **Consultar DNI**. La consulta completa únicamente el nombre; el paciente se registra al pulsar Guardar paciente. El nombre sigue siendo editable y puede ingresarse manualmente si el servicio falla.
+
+Configura `NUXT_DECOLECTA_API_KEY` con tu token de Decolecta en `.env` y en las variables de Production de Vercel; reinicia el servidor local o vuelve a desplegar en Vercel. El token es privado y nunca usa el prefijo `NUXT_PUBLIC_`. El navegador envía `POST /api/reniec/dni`; el servidor comprueba la sesión y consulta `GET https://api.decolecta.com/v1/reniec/dni?numero=...` con `Authorization: Bearer ...`. Solo devuelve el DNI y el nombre completo, sin almacenar resultados ni registrar automáticamente al paciente. La consulta se ejecuta automáticamente al completar los 8 dígitos del DNI en Nuevo paciente; el botón Buscar permite reintentar. Si cambian el documento, tipo o nombre mientras llega una respuesta, esta no reemplaza los datos nuevos.
+
+`npm run test:dni` usa respuestas simuladas. Para revisar la UI sin consumir consultas ni transmitir documentos reales, `node tests/fixtures/odontogram-preview.mjs --dni` arranca la vista previa aislada con un proveedor ficticio.
+
+## Acceso al CRM
 
 Abre `/login` e ingresa con el correo y contraseña de una cuenta de Supabase Auth autorizada para el CRM. El usuario fijo `admin` se ha reemplazado por cuentas individuales. Al iniciar sesión se abre el dashboard. Todas las páginas del CRM requieren sesión; el menú del usuario permite cerrarla.
 

@@ -53,14 +53,15 @@ const upstream = createServer(async (req, res) => {
       if (url.searchParams.get('version') !== `eq.${row.version}`) return response(res, 200, [])
       row = { ...row, ...data, version: row.version + 1, updated_at: new Date().toISOString() }
     }
-    return response(res, 200, [row])
+    return response(res, 200, url.searchParams.get('data_json->>deletedAt')==='is.null' && row.data_json.deletedAt ? [] : [row])
   }
   response(res, 404, {})
 })
 upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening')
 const reserve = createServer(); reserve.listen(0, '127.0.0.1'); await once(reserve, 'listening')
 const port = reserve.address().port; await new Promise(resolve => reserve.close(resolve))
-const child = spawn(process.execPath, ['.output/server/index.mjs'], { windowsHide: true, env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NUXT_SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`, NUXT_SUPABASE_SECRET_KEY: 'sb_secret_local_fake_only', NUXT_SESSION_PASSWORD: 'local-preview-isolated-secret-12345678901234567890' }, stdio: ['ignore', 'pipe', 'pipe'] })
+const mockDni=process.argv.includes('--dni')
+const child = spawn(process.execPath, [...(mockDni?['--import',new URL('./decolecta-mock.mjs',import.meta.url).href]:[]),'.output/server/index.mjs'], { windowsHide: true, env: { ...process.env, HOST: '127.0.0.1', PORT: String(port), NUXT_SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`, NUXT_SUPABASE_SECRET_KEY: 'sb_secret_local_fake_only', NUXT_SESSION_PASSWORD: 'local-preview-isolated-secret-12345678901234567890', NUXT_DECOLECTA_API_KEY:mockDni?'fake-decolecta-preview-token':'' }, stdio: ['ignore', 'pipe', 'pipe'] })
 child.stdout.on('data', () => {}); child.stderr.on('data', chunk => process.stderr.write(chunk))
 child.on('exit', () => { upstream.close(); process.exit(0) })
 for (let i = 0; i < 60; i++) {

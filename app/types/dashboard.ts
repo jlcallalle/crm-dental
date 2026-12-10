@@ -39,6 +39,7 @@ export interface Patient {
   clinicalRecord?: ClinicalRecord
   version?: number
   updatedAt?: string
+  deletedAt?: string
 }
 
 export interface Appointment {

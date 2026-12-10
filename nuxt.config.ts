@@ -5,7 +5,8 @@ export default defineNuxtConfig({
   runtimeConfig: {
     supabaseUrl: process.env.NUXT_PUBLIC_SUPABASE_URL || '',
     supabaseSecretKey: '',
-    sessionPassword: ''
+    sessionPassword: '',
+    decolectaApiKey: ''
   },
   css: [
     '~/assets/theme/css/bootstrap.min.css',

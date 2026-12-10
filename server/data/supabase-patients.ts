@@ -36,15 +36,15 @@ export function supabasePatients(config: SupabaseConfig, fetcher: typeof fetch =
     if (!Array.isArray(data)) throw new PatientDataError(502, 'Respuesta no válida de Supabase.')
     return { rows: data as PatientRow[], total: Number(response.headers.get('content-range')?.split('/')[1] ?? NaN) }
   }
-  const get = async (id: number) => {
-    const { rows } = await request({ id: `eq.${id}`, select: '*', limit: '1' })
+  const get = async (id: number, includeDeleted = false) => {
+    const { rows } = await request({ id: `eq.${id}`, select: '*', limit: '1', ...(!includeDeleted ? { 'data_json->>deletedAt':'is.null' } : {}) })
     return rows[0] ? hydrate(rows[0]) : undefined
   }
   return {
     async list() {
       const result: Patient[] = []
       for (;;) {
-        const { rows, total } = await request({ select: '*', order: 'id.desc', offset: String(result.length), limit: '1000' }, 'GET', undefined, true)
+        const { rows, total } = await request({ select: '*', order: 'id.desc', offset: String(result.length), limit: '1000', 'data_json->>deletedAt':'is.null' }, 'GET', undefined, true)
         result.push(...rows.map(hydrate))
         if (!rows.length || (Number.isFinite(total) ? result.length >= total : rows.length < 1000)) return result
       }
@@ -54,6 +54,18 @@ export function supabasePatients(config: SupabaseConfig, fetcher: typeof fetch =
       const data = validatePatient(input)
       const { rows } = await request({ select: '*' }, 'POST', { name: data.name, birthday: data.birthday, document_type: data.documentType, document_number: data.dni, status: data.status, data_json: data })
       if (!rows[0]) throw new PatientDataError(502, 'Supabase no confirmó el registro del paciente.')
+      return hydrate(rows[0])
+    },
+    async setDeleted(id: number, version: number, deleted: boolean) {
+      if (!Number.isSafeInteger(id) || id < 1 || !Number.isInteger(version) || version < 1) throw new PatientDataError(400,'Identificador o versión del paciente no válido.')
+      const current = await get(id,true)
+      if (!current) throw new PatientDataError(404,'Paciente no encontrado.')
+      if (current.version !== version) throw new PatientDataError(409,'El paciente cambió en otra sesión. Actualiza el listado antes de continuar.')
+      const data = { ...current }
+      if (deleted) data.deletedAt = new Date().toISOString()
+      else delete data.deletedAt
+      const { rows } = await request({ id:`eq.${id}`,version:`eq.${version}`,select:'*' },'PATCH',{data_json:data,version:version+1})
+      if (!rows[0]) throw new PatientDataError(409,'El paciente cambió durante la operación. Actualiza el listado.')
       return hydrate(rows[0])
     },
     async update(id: number, changes: Partial<Patient>, version: number) {

@@ -24,5 +24,11 @@ export function usePatientStore() {
     const current = patients.value.find(patient => patient.id === id)
     return remember(await request<Patient>(`/api/patients/${id}`, { method: 'PATCH', body: { version: current?.version, changes } }))
   }
-  return { patients, loaded, loadError, load, create, update }
+  async function remove(patient: Patient) {
+    const saved = await request<Patient>(`/api/patients/${patient.id}`,{method:'DELETE',body:{version:patient.version}})
+    patients.value = patients.value.filter(item=>item.id !== patient.id)
+    return saved
+  }
+  async function restore(patient: Patient) { return remember(await request<Patient>(`/api/patients/${patient.id}/restore`,{method:'POST',body:{version:patient.version}})) }
+  return { patients, loaded, loadError, load, create, update, remove, restore }
 }

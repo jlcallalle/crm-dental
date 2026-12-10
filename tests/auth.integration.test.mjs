@@ -49,7 +49,7 @@ before(async () => {
   child = spawn(process.execPath, ['.output/server/index.mjs'], { windowsHide: true, env: {
     ...process.env, PORT: String(port), HOST: '127.0.0.1',
     NUXT_SUPABASE_URL: `http://127.0.0.1:${upstream.address().port}`,
-    NUXT_SUPABASE_SECRET_KEY: 'sb_secret_integration_fake', NUXT_SESSION_PASSWORD: 'local-integration-secret-not-production-123456789'
+    NUXT_SUPABASE_SECRET_KEY: 'sb_secret_integration_fake', NUXT_SESSION_PASSWORD: 'local-integration-secret-not-production-123456789', NUXT_DECOLECTA_API_KEY: ''
   }, stdio: ['ignore', 'pipe', 'pipe'] })
   child.stdout.on('data', chunk => { output += chunk }); child.stderr.on('data', chunk => { output += chunk })
   for (let attempt = 0; attempt < 80; attempt++) {
@@ -70,6 +70,7 @@ test('private pages and APIs reject anonymous and forged sessions', async () => 
   }
   for (const path of ['/api/users', '/api/patients', '/api/services', '/api/appointments']) assert.equal((await request(path)).status, 401)
   assert.equal((await request('/api/appointments',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401)
+  assert.equal((await request('/api/reniec/dni',{method:'POST',headers:{'content-type':'application/json'},body:'{"dni":"12345678"}'})).status,401)
   const result = await request('/api/auth/session', { headers: { cookie: 'crm-dental-session=admin' } })
   assert.equal((await result.json()).user, null)
 })
@@ -79,6 +80,16 @@ test('login validates credentials and rejects user-editable fake roles', async (
   assert.equal((await signIn('outsider@example.test')).status, 403)
   const response = await request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://foreign.example' }, body: JSON.stringify({ username: 'admin@example.test', password }) })
   assert.equal(response.status, 403)
+})
+
+test('DNI lookup requires valid input and same origin, and fails safely until its token is configured',async()=>{
+  const cookie=cookieOf(await signIn())
+  const headers={cookie,'content-type':'application/json'}
+  assert.equal((await request('/api/reniec/dni',{method:'POST',headers,body:'{"dni":"123"}'})).status,400)
+  assert.equal((await request('/api/reniec/dni',{method:'POST',headers:{...headers,origin:'https://foreign.example'},body:'{"dni":"12345678"}'})).status,403)
+  const result=await request('/api/reniec/dni',{method:'POST',headers,body:'{"dni":"12345678"}'})
+  assert.equal(result.status,503)
+  assert.match((await result.json()).message,/configurada/)
 })
 test('administrator login, list, create and protected pages work without leaking credentials', async () => {
   const response = await signIn(); assert.equal(response.status, 200)
@@ -105,6 +116,8 @@ test('staff cannot list or create users; revoked roles invalidate existing sessi
   assert.doesNotMatch(setCookie, /Expires=|Max-Age=/i)
   assert.equal((await request('/api/patients', { headers: { cookie } })).status, 200)
   assert.equal((await request('/api/users', { headers: { cookie } })).status, 403)
+  assert.equal((await request('/api/patients/1',{method:'DELETE',headers:{cookie,'content-type':'application/json'},body:'{"version":1}'})).status,403)
+  assert.equal((await request('/api/patients/1/restore',{method:'POST',headers:{cookie,'content-type':'application/json'},body:'{"version":1}'})).status,403)
   assert.equal((await request('/api/services', { method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({name:'Servicio',price:10,active:true}) })).status,403)
   assert.equal((await request('/api/services/1', { method:'PATCH',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({name:'Servicio',price:10,active:true,version:1}) })).status,403)
   assert.equal((await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status, 403)

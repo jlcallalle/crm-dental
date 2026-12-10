@@ -35,12 +35,32 @@ test('registration validates fields and uses only a server key on the dedicated 
 test('list handles pagination even when the remote row cap is below the requested limit', async () => {
   let calls = 0
   const db = supabasePatients(config, async url => {
+    assert.equal(url.searchParams.get('data_json->>deletedAt'),'is.null')
     const offset = Number(url.searchParams.get('offset'))
     calls++
     return response([row(offset + 1)], 200, { 'content-range': `${offset}-${offset}/2` })
   })
   assert.deepEqual((await db.list()).map(patient => patient.id), [1, 2])
   assert.equal(calls, 2)
+})
+
+test('soft deletion and restoration preserve the clinical history and check versions',async()=>{
+  const record=createClinicalRecord('2026-01-01')
+  let stored=row(1,{...input,clinicalRecord:record})
+  const db=supabasePatients(config,async(url,options)=>{
+    if (options.method==='GET') return response([stored])
+    assert.equal(options.method,'PATCH')
+    assert.equal(url.searchParams.get('version'),`eq.${stored.version}`)
+    const body=JSON.parse(options.body)
+    assert.deepEqual(body.data_json.clinicalRecord,record)
+    stored={...stored,...body};return response([stored])
+  })
+  const removed=await db.setDeleted(1,1,true)
+  assert.ok(removed.deletedAt);assert.equal(removed.version,2)
+  await assert.rejects(()=>db.setDeleted(1,1,false),error=>error.statusCode===409)
+  const restored=await db.setDeleted(1,2,false)
+  assert.equal(restored.deletedAt,undefined);assert.equal(restored.version,3)
+  assert.deepEqual(restored.clinicalRecord,record)
 })
 
 test('clinical records survive status updates and concurrent writes are rejected', async () => {

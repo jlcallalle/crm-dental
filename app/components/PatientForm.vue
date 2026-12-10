@@ -22,8 +22,43 @@ if (props.patient) {
 }
 const age = computed(() => patientAge(patientForm.birthday, today.value))
 const formError = ref('')
+const dniPending = ref(false)
+const dniError = ref('')
+const dniNotice = ref('')
+let dniController: AbortController | undefined
+let dniRequest = 0
+function cancelDniLookup() {
+  dniRequest++; dniController?.abort(); dniPending.value = false
+  dniError.value = ''; dniNotice.value = ''
+}
+watch(()=>[patientForm.dni,patientForm.documentType],()=>{
+  cancelDniLookup()
+  if (!props.patient && !saving.value && !patientStore.loadError.value && patientForm.documentType === 'DNI' && /^\d{8}$/.test(patientForm.dni.trim())) void consultDni()
+},{flush:'sync'})
+onBeforeUnmount(cancelDniLookup)
+async function consultDni() {
+  if (dniPending.value || patientForm.documentType !== 'DNI') return
+  dniError.value = ''; dniNotice.value = ''
+  const dni = patientForm.dni.trim(), previousName = patientForm.name
+  if (!/^\d{8}$/.test(dni)) { dniError.value = 'Ingresa un DNI de 8 dígitos.'; return }
+  const request = ++dniRequest
+  dniController = new AbortController()
+  dniPending.value = true
+  try {
+    const result = await $fetch<{documentNumber:string;fullName:string}>('/api/reniec/dni',{method:'POST',body:{dni},signal:dniController.signal})
+    if (request !== dniRequest) return
+    if (patientForm.name !== previousName) { dniNotice.value = 'El nombre se editó durante la consulta. Se conservó tu cambio.'; return }
+    if (result.documentNumber !== patientForm.dni.trim()) return
+    patientForm.name = result.fullName
+    dniNotice.value = 'Datos encontrados y agregados al formulario.'
+  } catch(cause) {
+    if (request !== dniRequest) return
+    const error = cause as {data?:{data?:{message?:string};message?:string}}
+    dniError.value = error.data?.data?.message ?? error.data?.message ?? 'No se pudo consultar el DNI. Puedes ingresar el nombre manualmente.'
+  } finally { if (request === dniRequest) dniPending.value = false }
+}
 async function createPatient() {
-  if (saving.value) return
+  if (saving.value || dniPending.value) return
   formError.value = ''
   const name = patientForm.name.trim()
   if (name.length < 2) { formError.value = 'Ingresa el nombre completo del paciente.'; return }
@@ -58,15 +93,16 @@ async function createPatient() {
       <input id="patient-name" v-model="patientForm.name" class="form-control" required minlength="2" maxlength="100" autocomplete="name" />
     </div>
     <div class="row">
-      <div class="col-md-4 mb-3">
+      <div v-if="patient" class="col-md-4 mb-3">
         <label class="form-label" for="patient-document-type">Tipo de documento</label>
         <select id="patient-document-type" v-model="patientForm.documentType" class="form-select"><option>DNI</option><option>CE</option><option>Pasaporte</option><option>Otro</option></select>
       </div>
-      <div class="col-md-4 mb-3">
-        <label class="form-label" for="patient-dni">Documento de identidad</label>
-        <input id="patient-dni" v-model="patientForm.dni" class="form-control" :inputmode="patientForm.documentType === 'DNI' ? 'numeric' : 'text'" :pattern="patientForm.documentType === 'DNI' ? '[0-9]{8}' : undefined" :maxlength="patientForm.documentType === 'DNI' ? 8 : 20" />
+      <div :class="patient ? 'col-md-4 mb-3' : 'col-md-6 mb-3'">
+        <label class="form-label" for="patient-dni">{{ patient ? 'Documento de identidad' : 'DNI' }}</label>
+        <div class="input-group"><input id="patient-dni" v-model="patientForm.dni" class="form-control" :inputmode="patientForm.documentType === 'DNI' ? 'numeric' : 'text'" :pattern="patientForm.documentType === 'DNI' ? '[0-9]{8}' : undefined" :maxlength="patientForm.documentType === 'DNI' ? 8 : 20" :aria-describedby="!patient && patientForm.documentType === 'DNI' ? 'dni-lookup-status' : undefined" /><button v-if="!patient && patientForm.documentType === 'DNI'" type="button" class="btn btn-outline-secondary" :disabled="dniPending || !/^\d{8}$/.test(patientForm.dni.trim())" @click="consultDni"><span v-if="dniPending" class="spinner-border spinner-border-sm me-1" aria-hidden="true" />{{ dniPending ? 'Buscando…' : 'Buscar' }}</button></div>
+        <div v-if="!patient && patientForm.documentType === 'DNI'" id="dni-lookup-status" :aria-busy="dniPending"><small v-if="dniError" class="text-danger d-block mt-2" role="alert">{{ dniError }}</small><small v-else-if="dniNotice" class="text-muted d-block mt-1" role="status">{{ dniNotice }}</small></div>
       </div>
-      <div class="col-md-4 mb-3">
+      <div :class="patient ? 'col-md-4 mb-3' : 'col-md-6 mb-3'">
         <label class="form-label" for="patient-phone">Celular</label>
         <input id="patient-phone" v-model="patientForm.phone" class="form-control" type="tel" autocomplete="tel" maxlength="20" />
       </div>
@@ -133,7 +169,7 @@ async function createPatient() {
     </div>
     <p v-if="formError" class="text-danger" role="alert">{{ formError }}</p>
     <div class="d-flex gap-2">
-      <button type="submit" class="btn btn-primary waves-effect waves-light">{{ saving ? 'Guardando…' : patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>
+      <button type="submit" class="btn btn-primary waves-effect waves-light" :disabled="dniPending">{{ saving ? 'Guardando…' : patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>
       <NuxtLink to="/patients" class="btn btn-light waves-effect">Volver</NuxtLink>
     </div>
     </fieldset>

@@ -6,6 +6,12 @@ import type { Patient, PatientStatus } from '~/types/dashboard'
 useHead({ title: 'Pacientes | CRM Dental' })
 const { today, patients, appointments } = useDentalDashboard()
 const patientStore = usePatientStore()
+const currentUser = useCurrentUser()
+const deletingPatient = ref<Patient | null>(null)
+const deletedPatient = ref<Patient | null>(null)
+const deleting = ref(false)
+const restoring = ref(false)
+const deleteError = ref('')
 const changingStatus = ref(false)
 const search = ref('')
 const diagnosisFilter = ref('')
@@ -59,6 +65,13 @@ function sortBy(key: string) {
   sortKey.value = key
   page.value = 1
 }
+function openPatient(patient: Patient, event: MouseEvent | KeyboardEvent) {
+  const target = event.target
+  if (target instanceof Element && target.closest('a, button, input, select, textarea, label, [role="button"], [role="menuitem"], [contenteditable="true"], .patient-status-select-wrap')) return
+  if (event instanceof MouseEvent && (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return
+  event.preventDefault()
+  navigateTo(`/patients/${patient.id}`)
+}
 async function changeStatus(patient: Patient, event: Event) {
   const select = event.target as HTMLSelectElement
   changingStatus.value = true
@@ -82,6 +95,25 @@ function downloadReport() {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+function askDelete(patient: Patient) { deleteError.value = ''; deletingPatient.value = patient }
+async function removePatient() {
+  if (!deletingPatient.value || deleting.value) return
+  deleting.value = true; deleteError.value = ''
+  try {
+    deletedPatient.value = await patientStore.remove(deletingPatient.value)
+    notice.value = 'Paciente retirado del listado. Su historia clínica se conserva.'
+    deletingPatient.value = null
+  } catch (cause) { deleteError.value = patientErrorMessage(cause) }
+  finally { deleting.value = false }
+}
+async function undoDelete() {
+  if (!deletedPatient.value || restoring.value) return
+  restoring.value = true
+  try { await patientStore.restore(deletedPatient.value); deletedPatient.value = null; notice.value = 'Paciente restaurado.' }
+  catch (cause) { notice.value = patientErrorMessage(cause) }
+  finally { restoring.value = false }
+}
+function patientSaved() { selectedPatient.value = null; notice.value = 'Datos del paciente guardados en Supabase.' }
 </script>
 
 <template>
@@ -104,7 +136,7 @@ function downloadReport() {
               <NuxtLink class="btn btn-dark add-patient-button" to="/patients/create"><i class="bx bx-plus me-1" aria-hidden="true" />Nuevo paciente</NuxtLink>
             </div>
           </div>
-          <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
+          <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button v-if="deletedPatient" type="button" class="btn btn-sm btn-light" :disabled="restoring" @click="undoDelete">{{ restoring ? 'Restaurando…' : 'Deshacer eliminación' }}</button><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
           <div class="patients-filters mb-3" role="search" aria-label="Filtros de pacientes">
             <div class="patients-search"><i class="bx bx-search" aria-hidden="true" /><input v-model="search" type="search" class="form-control" placeholder="Buscar por nombre..." aria-label="Buscar por nombre" /></div>
             <div class="patients-search"><i class="bx bx-search-alt" aria-hidden="true" /><input v-model="diagnosisFilter" type="search" class="form-control" placeholder="Buscar por diagnóstico..." aria-label="Buscar por diagnóstico" /></div>
@@ -121,15 +153,15 @@ function downloadReport() {
                 <th scope="col" class="text-end">Acción</th>
               </tr></thead>
               <tbody>
-                <tr v-for="patient in visiblePatients" :key="patient.id">
-                  <td><NuxtLink :to="`/patients/${patient.id}`" :aria-label="`Historia clínica de ${patient.name}`" class="fw-medium">{{ patient.name }}</NuxtLink></td>
+                <tr v-for="patient in visiblePatients" :key="patient.id" class="patient-row" tabindex="0" :aria-label="`Abrir detalle de ${patient.name}`" @click="openPatient(patient, $event)" @keydown.enter="openPatient(patient, $event)">
+                  <td><NuxtLink :to="`/patients/${patient.id}`" :aria-label="`Historia clínica de ${patient.name}`" class="fw-medium patient-name-link">{{ patient.name }}</NuxtLink></td>
                   <td class="diagnosis-cell" :title="patient.diagnosis">{{ patient.diagnosis || '—' }}</td>
                   <td>{{ formatDate(admissionDate(patient), { day: '2-digit', month: '2-digit', year: 'numeric' }) }}</td>
                   <td>{{ age(patient) }}</td>
                   <td><span class="sessions-count-badge">{{ appointmentCount(patient.id) }}</span></td>
                   <td>{{ patient.dni || '—' }}</td><td>{{ patient.phone || '—' }}</td>
                   <td><div class="patient-status-select-wrap" :class="statusInfo(patient.status).className"><select class="patient-status-select" :disabled="changingStatus" :value="patient.status ?? 'activo'" :aria-label="`Estado de ${patient.name}`" @change="changeStatus(patient, $event)"><option v-for="status in patientStatuses" :key="status.value" :value="status.value" :selected="(patient.status ?? 'activo') === status.value">{{ status.label }}</option></select><i class="bx bx-chevron-down" aria-hidden="true" /></div></td>
-                  <td class="text-end"><NuxtLink :to="`/patients/${patient.id}`" class="btn btn-sm btn-light me-1" :aria-label="`Abrir historia clínica de ${patient.name}`" title="Historia clínica"><i class="bx bx-file" aria-hidden="true" /></NuxtLink><button class="btn btn-sm action-menu-toggle" type="button" :aria-label="`Ver datos de ${patient.name}`" title="Ver datos del paciente" @click="selectedPatient = patient"><i class="mdi mdi-dots-horizontal" aria-hidden="true" /></button></td>
+                  <td class="text-end"><PatientActionsMenu :patient="patient" :can-delete="currentUser?.role === 'admin'" @edit="selectedPatient = patient" @remove="askDelete(patient)" /></td>
                 </tr>
                 <tr v-if="!matches.length"><td colspan="9" class="text-center py-5 text-muted">{{ patientStore.loadError.value ? 'No se pudieron cargar los pacientes.' : 'No se encontraron pacientes con estos filtros.' }}</td></tr>
               </tbody>
@@ -144,25 +176,17 @@ function downloadReport() {
       </section>
       <p class="demo-note">Los pacientes y sus historias clínicas se guardan en Supabase al confirmar cada formulario.</p>
     </div></div>
-    <DentalDialog v-if="selectedPatient" :title="selectedPatient.name" @close="selectedPatient = null">
-      <dl class="appointment-detail patient-details">
-        <dt>DNI</dt><dd>{{ selectedPatient.dni || '—' }}</dd>
-        <dt>Fecha de nacimiento</dt><dd>{{ formatDate(selectedPatient.birthday, { day: 'numeric', month: 'long', year: 'numeric' }) }} · {{ age(selectedPatient) }} años</dd>
-        <dt>Celular</dt><dd>{{ selectedPatient.phone || '—' }}</dd><dt>Correo</dt><dd>{{ selectedPatient.email || '—' }}</dd>
-        <dt>Estado</dt><dd>{{ statusInfo(selectedPatient.status).label }}</dd>
-        <dt>Dirección</dt><dd>{{ selectedPatient.address || '—' }}</dd>
-        <dt>Origen</dt><dd>{{ ({ unspecified: 'No especificado', website: 'Página web', google: 'Google', ai: 'ChatGPT - Gemini', recommendation: 'Recomendación', other: 'Otro' } as Record<string, string>)[selectedPatient.referralSource ?? 'unspecified'] }}</dd>
-        <dt>Diagnóstico</dt><dd>{{ selectedPatient.diagnosis || '—' }}</dd>
-        <dt>Detalle de diagnóstico</dt><dd>{{ selectedPatient.diagnosisDetail || '—' }}</dd>
-        <dt>Antecedentes</dt><dd>{{ selectedPatient.history || '—' }}</dd>
-        <dt>Ocupación</dt><dd>{{ selectedPatient.occupation || '—' }}</dd>
-      </dl>
-    </DentalDialog>
+    <DentalDialog v-if="selectedPatient" title="Editar paciente" @close="selectedPatient = null"><PatientForm :patient="selectedPatient" @saved="patientSaved" /></DentalDialog>
+    <DentalDialog v-if="deletingPatient" title="Eliminar paciente" @close="!deleting && (deletingPatient = null)"><p>¿Deseas eliminar a <strong>{{ deletingPatient.name }}</strong> del listado?</p><p class="text-muted">Su historia clínica y sus citas se conservarán. Podrás deshacer la eliminación desde el aviso del listado.</p><p v-if="deleteError" class="alert alert-danger" role="alert">{{ deleteError }}</p><div class="dialog-actions"><button type="button" class="btn btn-light" :disabled="deleting" @click="deletingPatient = null">Cancelar</button><button type="button" class="btn btn-danger" :disabled="deleting" @click="removePatient">{{ deleting ? 'Eliminando…' : 'Eliminar paciente' }}</button></div></DentalDialog>
   </div>
 </template>
 
 <style scoped>
 .patients-page-heading { flex-wrap: wrap; }
+.patient-row { cursor: pointer; }
+.patient-name-link, .patient-name-link:hover, .patient-name-link:focus { color: inherit; }
+.patients-table .patient-row:hover > td { background-color: #f3f6fb; }
+.patient-row:focus-visible { outline: 2px solid #556ee6; outline-offset: -2px; }
 .patient-details dd { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 768px) { .patients-page-heading { align-items: stretch !important; flex-direction: column; } }
 </style>
