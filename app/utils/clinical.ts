@@ -26,7 +26,10 @@ export const toothConditions = [
   { value: 'missing', label: 'Ausente', color: '#64748b' },
   { value: 'extraction', label: 'Por extraer', color: '#c2410c' },
   { value: 'crown', label: 'Corona', color: '#946200' },
-  { value: 'endodontics', label: 'Endodoncia', color: '#7950b5' }
+  { value: 'endodontics', label: 'Endodoncia', color: '#7950b5' },
+  { value: 'fracture', label: 'Fractura', color: '#dc3545' },
+  { value: 'implant', label: 'Implante', color: '#4263eb' },
+  { value: 'unerupted', label: 'No erupcionada', color: '#64748b' }
 ] as const
 
 export function createClinicalRecord(date: string, source: { diagnosis?: string; diagnosisDetail?: string } = {}): ClinicalRecord {

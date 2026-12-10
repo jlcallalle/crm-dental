@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Patient } from '~/types/dashboard'
-import type { ClinicalRecord } from '~/types/clinical'
+import type { ClinicalRecord, ToothRecord } from '~/types/clinical'
 import { createClinicalRecord, patientAge, budgetCents, paymentCents, money } from '~/utils/clinical'
 import { formatDate } from '~/composables/useDentalDashboard'
 
@@ -29,10 +29,10 @@ const total = computed(() => budgetCents(draft.value.budget))
 const paid = computed(() => paymentCents(draft.value.evolution))
 const recordNumber = computed(() => `HC-${String(patient.value?.id ?? '').padStart(6, '0')}`)
 async function saveRecord() {
-  if (saving.value) return
+  if (saving.value) return false
   error.value = ''
-  if (!draft.value.date || draft.value.date > today.value) { error.value = 'Indica una fecha de historia clínica válida, hasta hoy.'; return }
-  if (!patient.value) return
+  if (!draft.value.date || draft.value.date > today.value) { error.value = 'Indica una fecha de historia clínica válida, hasta hoy.'; return false }
+  if (!patient.value) return false
   const submitted = JSON.stringify(draft.value)
   saving.value = true
   try {
@@ -40,7 +40,16 @@ async function saveRecord() {
     if (JSON.stringify(draft.value) === submitted) draft.value = JSON.parse(JSON.stringify(saved.clinicalRecord))
     savedSnapshot.value = JSON.stringify(saved.clinicalRecord)
     notice.value = 'Historia clínica guardada en Supabase.'
-  } catch (cause) { error.value = patientErrorMessage(cause) } finally { saving.value = false }
+    return true
+  } catch (cause) { error.value = patientErrorMessage(cause); return false } finally { saving.value = false }
+}
+async function persistOdontogram(records: ToothRecord[]) {
+  const previous = draft.value.odontogram
+  draft.value.odontogram = records
+  if (!await saveRecord()) {
+    draft.value.odontogram = previous
+    throw new Error(error.value || 'No se pudo guardar el odontograma.')
+  }
 }
 function patientSaved(updated: Patient) {
   draft.value.diagnosis = updated.diagnosis ?? ''
@@ -103,7 +112,7 @@ function patientSaved(updated: Patient) {
         <small class="text-muted">Las líneas identifican a los firmantes del formato físico; no representan firmas electrónicas.</small>
       </div></section>
     </div>
-    <section v-show="tab === 'odontogram'" class="card"><div class="card-body"><ClinicalOdontogram v-model="draft.odontogram" /></div></section>
+    <section v-show="tab === 'odontogram'" class="clinical-odontogram-section"><ClinicalOdontogram v-model="draft.odontogram" :persist="persistOdontogram" :disabled="saving" :patient-name="patient.name" :record-number="recordNumber" :dentist="draft.dentist" /></section>
     <section v-show="tab === 'budget'" class="card"><div class="card-body"><ClinicalBudget v-model="draft.budget" /></div></section>
     <div v-show="tab === 'evolution'">
       <div class="clinical-finance-summary"><div><span>Presupuesto total</span><strong>{{ money(total) }}</strong></div><div><span>Abonos registrados</span><strong>{{ money(paid) }}</strong></div><div><span>{{ total - paid < 0 ? 'Saldo a favor' : 'Saldo pendiente' }}</span><strong>{{ money(Math.abs(total - paid)) }}</strong></div></div>

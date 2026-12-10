@@ -1,11 +1,31 @@
-export type ToothCondition = 'unrecorded' | 'healthy' | 'caries' | 'restoration' | 'missing' | 'extraction' | 'crown' | 'endodontics'
+export type ToothCondition = 'unrecorded' | 'healthy' | 'caries' | 'restoration' | 'missing' | 'extraction' | 'crown' | 'endodontics' | 'fracture' | 'implant' | 'unerupted'
 export type ToothSurface = 'vestibular' | 'lingual' | 'mesial' | 'distal' | 'occlusal'
+export type OdontogramStatus = 'active' | 'resolved' | 'discarded' | 'planned' | 'in_progress' | 'completed' | 'cancelled'
+export interface OdontogramEvent {
+  status: OdontogramStatus
+  date: string
+  reason: string
+  professional: string
+}
+export interface OdontogramEntry {
+  id: string
+  kind: 'finding' | 'treatment'
+  condition: ToothCondition
+  procedure: string
+  surfaces: ToothSurface[]
+  notes: string
+  professional: string
+  createdAt: string
+  status: OdontogramStatus
+  history: OdontogramEvent[]
+}
 
 export interface ToothRecord {
   tooth: number
   condition: ToothCondition
   surfaces: ToothSurface[]
   notes: string
+  records?: OdontogramEntry[]
 }
 
 export interface TreatmentBudgetItem {

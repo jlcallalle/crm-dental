@@ -1,5 +1,5 @@
 import type { Patient } from '../../app/types/dashboard'
-import type { ClinicalRecord } from '../../app/types/clinical'
+import type { ClinicalRecord, OdontogramEntry, OdontogramStatus, ToothSurface } from '../../app/types/clinical'
 import { toothRows, toothConditions } from '../../app/utils/clinical.ts'
 
 export class PatientDataError extends Error {
@@ -31,6 +31,44 @@ function array(value: unknown, max: number) {
   if (!Array.isArray(value) || value.length > max) invalid('La lista de registros no es válida.')
   return value as unknown[]
 }
+function dentalSurfaces(value: unknown): ToothSurface[] {
+  const surfaces = array(value, 5)
+  if (new Set(surfaces).size !== surfaces.length || surfaces.some(surface => !['vestibular', 'lingual', 'mesial', 'distal', 'occlusal'].includes(String(surface)))) invalid('Superficies dentales no válidas.')
+  return surfaces as ToothSurface[]
+}
+function timestamp(value: unknown, name: string, allowEmpty = false) {
+  const result = text(value, name, 30)
+  if (allowEmpty && !result) return ''
+  if (!result || !Number.isFinite(Date.parse(result)) || new Date(result).toISOString() !== result) invalid(`${name}: fecha y hora no válidas.`)
+  return result
+}
+function dentalEntry(value: unknown): OdontogramEntry {
+  const item = object(value)
+  const id = text(item.id, 'Identificador odontológico', 100)
+  if (!id || !['finding', 'treatment'].includes(String(item.kind))) invalid('Tipo de registro odontológico no válido.')
+  if (!toothConditions.some(condition => condition.value === item.condition)) invalid('Condición dental no válida.')
+  const procedure = text(item.procedure, 'Procedimiento', 200)
+  if (item.kind === 'treatment' && !procedure) invalid('El procedimiento es obligatorio.')
+  const createdAt = timestamp(item.createdAt, 'Fecha del registro odontológico', id.startsWith('legacy-'))
+  let current: OdontogramStatus = item.kind === 'finding' ? 'active' : 'planned'
+  let previousDate = createdAt
+  const history = array(item.history, 10).map(value => {
+    const event = object(value)
+    const allowed = item.kind === 'finding' ? current === 'active' ? ['resolved', 'discarded'] : [] : current === 'planned' ? ['in_progress', 'completed', 'cancelled'] : current === 'in_progress' ? ['completed', 'cancelled'] : []
+    if (!allowed.includes(String(event.status))) invalid('Cambio de estado odontológico no válido.')
+    const reason = text(event.reason, 'Motivo odontológico', 1500), professional = text(event.professional, 'Profesional', 150)
+    if (!reason || !professional) invalid('El motivo y el profesional son obligatorios en el historial odontológico.')
+    const date = timestamp(event.date, 'Fecha del cambio odontológico')
+    if (previousDate && date < previousDate) invalid('El historial odontológico debe estar en orden cronológico.')
+    current = event.status as OdontogramStatus
+    previousDate = date
+    return { status: current, reason, professional, date }
+  })
+  if (item.status !== current) invalid('El estado del registro no coincide con su historial.')
+  return { id, kind: item.kind as OdontogramEntry['kind'], condition: item.condition as OdontogramEntry['condition'], procedure,
+    createdAt, surfaces: dentalSurfaces(item.surfaces), notes: text(item.notes, 'Notas odontológicas', 1500),
+    professional: text(item.professional, 'Profesional', 150), status: current, history }
+}
 function clinical(value: unknown): ClinicalRecord {
   const source = object(value)
   const teeth = new Set(toothRows.flatMap(row => row.teeth))
@@ -45,9 +83,10 @@ function clinical(value: unknown): ClinicalRecord {
       if (typeof item.tooth !== 'number' || !teeth.has(item.tooth) || seen.has(item.tooth)) invalid('Pieza dental no válida o duplicada.')
       seen.add(item.tooth as number)
       if (!toothConditions.some(condition => condition.value === item.condition)) invalid('Condición dental no válida.')
-      const surfaces = array(item.surfaces, 5)
-      if (new Set(surfaces).size !== surfaces.length || surfaces.some(surface => !['vestibular', 'lingual', 'mesial', 'distal', 'occlusal'].includes(String(surface)))) invalid('Superficies dentales no válidas.')
-      return { tooth: item.tooth, condition: item.condition, surfaces, notes: text(item.notes, 'Notas de pieza', 1500) } as ClinicalRecord['odontogram'][number]
+      const surfaces = dentalSurfaces(item.surfaces)
+      const records = item.records === undefined ? undefined : array(item.records, 200).map(dentalEntry)
+      if (records && new Set(records.map(entry => entry.id)).size !== records.length) invalid('Hay registros duplicados en una pieza dental.')
+      return { tooth: item.tooth, condition: item.condition, surfaces, notes: text(item.notes, 'Notas de pieza', 1500), ...(records === undefined ? {} : { records }) } as ClinicalRecord['odontogram'][number]
     }),
     budget: array(source.budget, 1000).map(value => {
       const item = object(value)
