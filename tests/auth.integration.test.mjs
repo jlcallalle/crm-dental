@@ -10,6 +10,7 @@ const users = new Map([
   ['outsider-test', { id: 'outsider-test', email: 'outsider@example.test', user_metadata: { crm_dental_role: 'admin' } }]
 ])
 let child, upstream, baseURL, output = ''
+const appointments = []
 const password = 'local-test-password'
 const reply = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 const request = (path, options = {}) => fetch(`${baseURL}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(15000), ...options })
@@ -34,6 +35,11 @@ before(async () => {
       const user = users.get(url.pathname.split('/').at(-1)); return reply(res, user ? 200 : 404, user ?? {})
     }
     if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, [])
+    if (url.pathname === '/rest/v1/crm_dental_appointments') {
+      if (req.method === 'POST') {const item={...body,id:appointments.length+1,version:1,updated_at:new Date().toISOString()};appointments.push(item);return reply(res,201,[item])}
+      if (req.method === 'PATCH') {const item=appointments.find(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version'));if (!item) return reply(res,200,[]);Object.assign(item,body);return reply(res,200,[item])}
+      return reply(res,200,url.searchParams.has('id')?appointments.filter(item=>`eq.${item.id}`===url.searchParams.get('id')):appointments)
+    }
     reply(res, 404, {})
   })
   upstream.listen(0, '127.0.0.1'); await once(upstream, 'listening')
@@ -59,10 +65,11 @@ after(async () => {
 })
 
 test('private pages and APIs reject anonymous and forged sessions', async () => {
-  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create', '/calendar']) {
+  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create', '/calendar', '/services']) {
     const response = await request(path); assert.equal(response.status, 302, path); assert.equal(response.headers.get('location'), '/login')
   }
-  for (const path of ['/api/users', '/api/patients']) assert.equal((await request(path)).status, 401)
+  for (const path of ['/api/users', '/api/patients', '/api/services', '/api/appointments']) assert.equal((await request(path)).status, 401)
+  assert.equal((await request('/api/appointments',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401)
   const result = await request('/api/auth/session', { headers: { cookie: 'crm-dental-session=admin' } })
   assert.equal((await result.json()).user, null)
 })
@@ -98,8 +105,28 @@ test('staff cannot list or create users; revoked roles invalidate existing sessi
   assert.doesNotMatch(setCookie, /Expires=|Max-Age=/i)
   assert.equal((await request('/api/patients', { headers: { cookie } })).status, 200)
   assert.equal((await request('/api/users', { headers: { cookie } })).status, 403)
+  assert.equal((await request('/api/services', { method:'POST',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({name:'Servicio',price:10,active:true}) })).status,403)
+  assert.equal((await request('/api/services/1', { method:'PATCH',headers:{cookie,'content-type':'application/json'},body:JSON.stringify({name:'Servicio',price:10,active:true,version:1}) })).status,403)
   assert.equal((await request('/api/users', { method: 'POST', headers: { cookie, 'content-type': 'application/json' }, body: '{}' })).status, 403)
   assert.equal((await request('/users', { headers: { cookie } })).status, 302)
   users.get('staff-test').app_metadata = {}
   assert.equal((await request('/api/patients', { headers: { cookie } })).status, 401)
+})
+
+test('authenticated appointment registration and status updates survive new requests and enforce versions and origin',async()=>{
+  const cookie=cookieOf(await signIn())
+  const day=new Date(); while([0].includes(day.getUTCDay())) day.setUTCDate(day.getUTCDate()+1)
+  day.setUTCDate(day.getUTCDate()+7)
+  const date=day.toISOString().slice(0,10)
+  const body={patientId:1,date,time:'09:00',duration:45,dentist:'Profesional de prueba',consultingRoom:'Consultorio 1',treatment:'Evaluación',status:'programado'}
+  const headers={cookie,'content-type':'application/json'}
+  const foreign=await request('/api/appointments',{method:'POST',headers:{...headers,origin:'https://foreign.example'},body:JSON.stringify(body)})
+  assert.equal(foreign.status,403)
+  const created=await request('/api/appointments',{method:'POST',headers,body:JSON.stringify(body)})
+  assert.equal(created.status,201);const saved=await created.json();assert.equal(saved.version,1);assert.equal(saved.consultingRoom,'Consultorio 1')
+  const listed=await (await request('/api/appointments',{headers:{cookie}})).json();assert.equal(listed[0].id,saved.id)
+  const updated=await request(`/api/appointments/${saved.id}`,{method:'PATCH',headers,body:JSON.stringify({changes:{status:'confirmada'},version:1})})
+  assert.equal(updated.status,200);assert.equal((await updated.json()).version,2)
+  const stale=await request(`/api/appointments/${saved.id}`,{method:'PATCH',headers,body:JSON.stringify({changes:{status:'cancelada'},version:1})})
+  assert.equal(stale.status,409)
 })

@@ -1,6 +1,7 @@
 # Nuxt dev/build outputs
 .output
 .data
+supabase/.temp
 .nuxt
 .nitro
 .cache

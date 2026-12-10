@@ -2,9 +2,11 @@
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { createClinicalRecord } from '../../app/utils/clinical.ts'
+import { createClinicalRecord, dentalServices } from '../../app/utils/clinical.ts'
 import { upsertEntries } from '../../app/utils/odontogram.ts'
 const user = { id: 'local-admin', email: 'admin@example.test', app_metadata: { crm_dental_role: 'admin' }, user_metadata: { name: 'Profesional de prueba' } }
+const services = dentalServices.map((name,index)=>({id:index+1,name,price:null,active:true,version:1}))
+const appointments = []
 const patient = { name: 'Paciente de prueba local', birthday: '1990-01-01', dni: '12345678', documentType: 'DNI', status: 'consulta', clinicalRecord: createClinicalRecord('2026-01-01') }
 if (process.argv.includes('--pathologies')) {
   for (const [tooth, condition, surfaces] of [[18,'fracture',['distal']],[17,'crown',[]],[16,'caries',[]],[15,'restoration',[]],[14,'missing',[]],[11,'restoration',['distal']],[26,'endodontics',[]],[27,'implant',[]],[28,'unerupted',[]],[46,'caries',['occlusal']],[46,'restoration',['mesial']]]) {
@@ -19,6 +21,33 @@ const upstream = createServer(async (req, res) => {
   const data = text ? JSON.parse(text) : null, url = new URL(req.url, 'http://127.0.0.1')
   if (url.pathname === '/auth/v1/token') return response(res, data.email === user.email && data.password === 'local-test-password' ? 200 : 400, data.password === 'local-test-password' && data.email === user.email ? { user } : {})
   if (url.pathname === '/auth/v1/admin/users/local-admin') return response(res, 200, user)
+  if (url.pathname === '/rest/v1/crm_dental_appointments') {
+    if (req.method === 'POST') {
+      const item={...data,id:Math.max(0,...appointments.map(item=>item.id))+1,version:1,updated_at:new Date().toISOString()}
+      appointments.push(item); return response(res,201,[item])
+    }
+    if (req.method === 'PATCH') {
+      const item=appointments.find(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version'))
+      if (!item) return response(res,200,[])
+      Object.assign(item,data,{updated_at:new Date().toISOString()}); return response(res,200,[item])
+    }
+    const result=url.searchParams.has('id') ? appointments.filter(item=>`eq.${item.id}`===url.searchParams.get('id')) : appointments
+    res.setHeader('content-range',`0-${Math.max(result.length-1,0)}/${result.length}`)
+    return response(res,200,result)
+  }
+  if (url.pathname === '/rest/v1/crm_dental_services') {
+    if (req.method === 'POST') {
+      if (services.some(item=>item.name.trim().toLowerCase()===data.name.trim().toLowerCase())) return response(res,409,{code:'23505'})
+      const item={...data,id:services.length+1,version:1}; services.push(item); return response(res,201,[item])
+    }
+    if (req.method === 'PATCH') {
+      const item=services.find(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version'))
+      if (!item) return response(res,200,[])
+      Object.assign(item,data); return response(res,200,[item])
+    }
+    res.setHeader('content-range',`0-${services.length-1}/${services.length}`)
+    return response(res,200,services)
+  }
   if (url.pathname === '/rest/v1/crm_dental_patients') {
     if (req.method === 'PATCH') {
       if (url.searchParams.get('version') !== `eq.${row.version}`) return response(res, 200, [])

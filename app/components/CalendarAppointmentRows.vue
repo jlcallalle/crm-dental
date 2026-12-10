@@ -17,6 +17,7 @@ const statusInfo = (appointment: Appointment) => appointmentStatuses.find(item =
         <strong>{{ patientName(appointment.patientId) }}</strong>
         <small><template v-if="showDate">{{ formatDate(appointment.date, { day:'numeric',month:'short' }) }} · </template>{{ clockLabel(appointment.time) }} – {{ clockLabel(endTime(appointment)) }} · {{ durationMinutes(appointment) }} min</small>
         <small>{{ appointment.dentist }}</small>
+        <small v-if="appointment.consultingRoom">{{ appointment.consultingRoom }}</small>
         <small class="session-reason">{{ appointment.treatment }}</small>
       </div>
       <span class="status-pill session-status" :class="statusInfo(appointment).className">{{ statusInfo(appointment).label }}</span>

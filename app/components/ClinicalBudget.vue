@@ -9,25 +9,36 @@ const tooth = ref('')
 const quantity = ref(1)
 const unitPrice = ref<number | string>('')
 const error = ref('')
+const catalog = useServiceStore()
+const services = computed(() => catalog.loaded.value ? catalog.services.value.filter(item=>item.active).map(item=>item.name) : dentalServices)
+onMounted(() => { if (!catalog.loaded.value) catalog.load() })
+function catalogPrice() {
+  const item = catalog.services.value.find(item=>item.active && item.name === service.value)
+  unitPrice.value = item?.price ?? ''
+}
+watch(service,catalogPrice)
+watch(catalog.loaded,() => { if (unitPrice.value === '') catalogPrice() })
 function addItem() {
   error.value = ''
+  if (!services.value.includes(service.value)) { error.value = 'Selecciona un servicio activo del catálogo.'; return }
   const name = service.value === 'Otros' ? otherService.value.trim() : service.value
   if (!name) { error.value = 'Especifica el servicio.'; return }
   if (!Number.isInteger(quantity.value) || quantity.value < 1 || quantity.value > 100) { error.value = 'La cantidad debe ser un entero entre 1 y 100.'; return }
   const price = Number(unitPrice.value)
   if (unitPrice.value === '' || !Number.isFinite(price) || price < 0 || price > 1000000) { error.value = 'Ingresa un costo unitario válido desde S/ 0.00.'; return }
   emit('update:modelValue', [...props.modelValue, { id: crypto.randomUUID(), service: name, tooth: tooth.value.trim(), quantity: quantity.value, unitPrice: Math.round(price * 100) / 100 }])
-  unitPrice.value = ''; quantity.value = 1; tooth.value = ''; otherService.value = ''
+  catalogPrice(); quantity.value = 1; tooth.value = ''; otherService.value = ''
 }
 </script>
 
 <template>
   <div>
     <div class="clinical-section-heading"><div><h2>Servicios y costos</h2><p>Presupuesto del plan de tratamiento en soles</p></div><strong class="clinical-total">{{ money(budgetCents(modelValue)) }}</strong></div>
-    <p class="text-muted small">El catálogo corresponde a tu ficha. Ingresa los precios de la clínica; no se asignan tarifas automáticamente.</p>
+    <p class="text-muted small">El catálogo corresponde a tu ficha. Las tarifas configuradas en Servicios se sugieren para nuevas partidas y pueden ajustarse aquí; los presupuestos existentes conservan sus importes.</p>
+    <p v-if="catalog.loadError.value" class="text-warning small" role="status">No se pudo cargar el catálogo actualizado. Se muestran los servicios originales de la ficha sin tarifas sugeridas.</p>
     <div class="clinical-entry-box">
       <div class="row g-3">
-        <div class="col-lg-5"><label for="budget-service" class="form-label">Servicio</label><select id="budget-service" v-model="service" class="form-select"><option v-for="name in dentalServices" :key="name">{{ name }}</option></select></div>
+        <div class="col-lg-5"><label for="budget-service" class="form-label">Servicio</label><select id="budget-service" v-model="service" class="form-select"><option value="" disabled>Selecciona un servicio</option><option v-for="name in services" :key="name">{{ name }}</option></select></div>
         <div class="col-lg-2 col-sm-4"><label for="budget-tooth" class="form-label">Pieza(s)</label><input id="budget-tooth" v-model="tooth" class="form-control" maxlength="80" placeholder="Ej. 16, 17" /></div>
         <div class="col-lg-2 col-sm-4"><label for="budget-quantity" class="form-label">Cantidad</label><input id="budget-quantity" v-model.number="quantity" class="form-control" type="number" min="1" max="100" step="1" /></div>
         <div class="col-lg-3 col-sm-4"><label for="budget-price" class="form-label">Costo unitario (S/)</label><input id="budget-price" v-model="unitPrice" class="form-control" type="number" min="0" max="1000000" step="0.01" placeholder="0.00" /></div>

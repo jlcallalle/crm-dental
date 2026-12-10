@@ -19,7 +19,7 @@ Abre http://localhost:3000. Para producción, ejecuta `npm run build` y `npm run
 - Cumpleaños próximos y horarios disponibles de lunes a sábado.
 - Menú lateral adaptable a escritorio y móvil; diálogos accesibles con cierre mediante Escape.
 
-Los pacientes y las historias clínicas usan Supabase al completar la configuración siguiente. La agenda de citas sigue en memoria y se reinicia al recargar. No se insertan pacientes ficticios. Cuando faltan permisos o configuración, la aplicación muestra un aviso y no simula un guardado.
+Los pacientes, las historias clínicas y las citas usan Supabase al aplicar sus migraciones y completar la configuración siguiente. No se insertan pacientes ni citas ficticias. Cuando faltan tablas, permisos o configuración, la aplicación muestra un aviso y no simula un guardado.
 
 ## Base de datos Supabase
 
@@ -61,6 +61,15 @@ El administrador `santoyomalca12@gmail.com` se creó desde **Authentication → 
 - `/appointments`: listado de citas con filtros.
 - `/appointments/create`: registro de citas; al guardar vuelve a `/appointments`.
 - `/calendar`: calendario de citas con vistas de día, semana y mes.
+- `/services`: catálogo de servicios odontológicos y costos en soles.
+
+## Servicios
+
+Aplica `supabase/migrations/20261210073345_create_crm_services.sql` en el SQL Editor del proyecto dental configurado en `.env`. Crea la tabla privada `crm_dental_services` y registra los 30 servicios de la ficha estomatológica con precio nulo (sin asignar). Es idempotente y no reemplaza tarifas existentes. Si falta esta tabla, el módulo muestra un error; no simula registros ni guardados.
+
+En Servicios se pueden buscar tratamientos, filtrar activos/inactivos/sin precio y consultar costos. Los administradores pueden crear servicios y editar nombre, precio y estado; el personal solo consulta. Las API `GET/POST /api/services` y `PATCH /api/services/:id` validan sesión, permisos, duplicados e importes, y usan control de versión para evitar sobrescrituras. La tabla tiene RLS y acceso exclusivo por el servidor Nuxt con clave privada.
+
+El presupuesto clínico usa los servicios activos y sugiere el costo del catálogo para partidas nuevas, conservando las tarifas y nombres de partidas ya guardadas. Si el catálogo no está disponible se informa y se mantiene el listado original de la ficha sin precios sugeridos. `npm run test:services` verifica importes, paginación, duplicados, concurrencia y configuración sin usar datos reales.
 
 El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `/?panel=patients`, `/?panel=patient` y `/?panel=appointment` redirigen a sus rutas actuales. La selección de fecha y horario desde el dashboard se comparte con el formulario de citas durante la navegación.
 
@@ -68,7 +77,13 @@ El menú y las acciones rápidas navegan a páginas Nuxt. Los enlaces antiguos `
 
 La interfaz reutiliza la vista de `theme-mininal/calendar/index.html` y su CSS adaptado al módulo dental. La semana se presenta de lunes a domingo con tarjetas por estado, resaltado de hoy, navegación anterior/siguiente y botón Hoy. Incluye filtros por odontólogo y estado, selección de fecha y un resumen del período con citas, minutos, pacientes únicos, días con citas y estados. La vista diaria muestra citas con acceso a su detalle e historia clínica. La vista mensual combina un calendario compacto a la izquierda con el listado de citas del mes a la derecha; al seleccionar un día se abre su agenda.
 
-Desde Nueva cita o el signo + de un día se abre el formulario. Al pulsar una cita se puede consultar su detalle, cambiar el estado, abrir la historia clínica o editar/reprogramar. La duración admite 15, 30, 45, 60, 90 y 120 minutos; se previenen solapamientos del mismo odontólogo. Se mantiene el horario de lunes a sábado de 9:00 a 20:00 con pausa de 12:00 a 14:00. El listado de citas y el dashboard comparten esta agenda temporal; todavía no se guarda en Supabase ni se comparte entre sesiones. `npm run test:calendar` verifica rangos, navegación, disponibilidad, solapamientos y contadores sin datos reales.
+Desde Nueva cita o el signo + de un día se abre el formulario. Al pulsar una cita se puede consultar su detalle, cambiar el estado, abrir la historia clínica o editar/reprogramar. La duración admite 15, 30, 45, 60, 90 y 120 minutos; se previenen solapamientos del mismo odontólogo. Se mantiene el horario de lunes a sábado de 9:00 a 20:00 con pausa de 12:00 a 14:00. El listado de citas, calendario y dashboard consultan la misma agenda persistente de Supabase. `npm run test:calendar` verifica rangos, navegación, disponibilidad, solapamientos y contadores sin datos reales.
+
+Aplica `supabase/migrations/20261210075011_create_crm_appointments.sql` en el proyecto dental. Crea `crm_dental_appointments` con relación al paciente, consultorio, odontólogo, fecha y hora locales de Lima, duración, tratamiento, estado y control de versión. Habilita RLS con acceso exclusivo por el servidor del CRM y usa la extensión `btree_gist` para una restricción de exclusión que impide cruces del mismo odontólogo incluso ante escrituras concurrentes. Las citas canceladas y de no asistencia liberan el turno. El consultorio se registra como dato; la restricción de solapamiento sigue siendo por odontólogo.
+
+Las API privadas son `GET/POST /api/appointments` y `PATCH /api/appointments/:id`, disponibles para personal y administradores del CRM. Validan paciente, horario, estado y versiones; solo se confirma el guardado tras la respuesta de Supabase. Ante un fallo se conserva el formulario. Se permiten cambios de estado en citas antiguas, pero no crear ni reprogramar citas hacia fechas pasadas. La migración no importa automáticamente citas temporales ni inserta registros de ejemplo. Si aún hay citas de la antigua agenda en memoria cuando se carga la tabla, se conservan en un aviso durante esa sesión para revisarlas y registrarlas con su consultorio. `npm run test:appointments` verifica validación, mapeo, paginación, conflictos y concurrencia sin acceder al proyecto real.
+
+El formulario de citas incluye un selector obligatorio de consultorio, también disponible al crear o editar desde el calendario. Las opciones iniciales son Consultorio 1 y Consultorio 2 y se configuran en `app/config/consultingRooms.ts`. La selección se conserva en la cita y se muestra en el listado y calendario; las citas anteriores sin este dato aparecen como Sin asignar. La disponibilidad sigue validándose por odontólogo y duración.
 
 ## Organización
 

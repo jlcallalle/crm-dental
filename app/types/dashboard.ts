@@ -47,9 +47,12 @@ export interface Appointment {
   date: string
   time: string
   dentist: string
+  consultingRoom?: string
   treatment: string
   status: AppointmentStatus
   duration?: number
+  version?: number
+  updatedAt?: string
 }
 
 export const appointmentStatuses: { value: AppointmentStatus; label: string; className: string }[] = [

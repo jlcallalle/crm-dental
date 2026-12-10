@@ -5,6 +5,8 @@ import { formatDate, shiftDate } from '~/composables/useDentalDashboard'
 import { appointmentConflict, durationMinutes } from '~/utils/calendar'
 
 const { today, patients, appointments, patientName, freeSlots } = useDentalDashboard()
+const agendaStore = useAppointmentStore()
+const statusSaving = ref(false)
 const currentUser = useCurrentUser()
 const selectedDate = ref(today.value)
 const month = ref(today.value.slice(0, 7))
@@ -56,7 +58,8 @@ function openAppointment(date = selectedDate.value, time = freeSlots(date)[0] ??
 }
 
 
-function changeStatus(id: number, event: Event) {
+async function changeStatus(id: number, event: Event) {
+  if (statusSaving.value) return
   const item = appointments.value.find(item => item.id === id)
   const status = (event.target as HTMLSelectElement).value as AppointmentStatus
   if (!item) return
@@ -65,8 +68,13 @@ function changeStatus(id: number, event: Event) {
     notice.value = 'Ese horario ya tiene una cita activa. Selecciona otro horario antes de reactivarla.'
     return
   }
-  item.status = status
-  notice.value = `Estado de la cita de ${patientName(item.patientId)}: ${statusInfo(status).label}.`
+  ;(event.target as HTMLSelectElement).value = item.status
+  statusSaving.value = true
+  try {
+    await agendaStore.update(item,{status})
+    notice.value = `Estado de la cita de ${patientName(item.patientId)}: ${statusInfo(status).label}.`
+  } catch(cause) { notice.value = appointmentErrorMessage(cause) }
+  finally { statusSaving.value = false }
 }
 </script>
 
@@ -74,7 +82,7 @@ function changeStatus(id: number, event: Event) {
   <div class="home-page">
     <div class="page-title-box d-flex align-items-center justify-content-between"><h4 class="mb-0 font-size-18">Dashboard</h4><span class="dashboard-breadcrumb">Clínica <i class="bx bx-chevron-right" aria-hidden="true" /> Dashboard</span></div>
     <div class="home-header"><div><h1>Hola, {{ currentUser?.name || 'Usuario' }} <span aria-hidden="true">👋</span></h1><p class="text-capitalize">{{ dateLabel(today) }}</p></div><span class="demo-badge"><span /> Gestión de tu clínica</span></div>
-    <p class="demo-note">Pacientes e historias clínicas conectados a Supabase. La agenda de citas todavía es temporal.</p>
+    <AppointmentSyncNotice />
     <div v-if="notice" class="dashboard-notice" role="status"><span>{{ notice }}</span><button type="button" aria-label="Cerrar aviso" @click="notice = ''"><i class="bx bx-x" aria-hidden="true" /></button></div>
     <div class="metric-grid" aria-label="Resumen del día seleccionado">
       <DashboardMetric :value="agenda.length" label="Citas del día" icon="bx bx-calendar" color="green" />
@@ -87,7 +95,7 @@ function changeStatus(id: number, event: Event) {
         <div class="today-list">
           <article v-for="item in agenda" :key="item.id" class="today-item">
             <div class="today-patient"><span class="patient-avatar">{{ initials(patientName(item.patientId)) }}</span><div class="today-patient-info"><strong>{{ patientName(item.patientId) }}</strong><span><i class="bx bx-time-five" aria-hidden="true" />{{ timeLabel(item.time) }} · 1 hora</span></div></div>
-            <div class="today-actions"><span class="reason-tag therapist-tag"><i class="bx bx-user-check" aria-hidden="true" /> {{ item.dentist }}</span><span class="reason-tag" :title="item.treatment">{{ item.treatment }}</span><select :value="item.status" class="status-pill status-select" :class="statusInfo(item.status).className" :aria-label="`Estado de la cita de ${patientName(item.patientId)}`" @change="changeStatus(item.id, $event)"><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select><button type="button" class="today-icon-button" :aria-label="`Ver cita de ${patientName(item.patientId)}`" @click="detailId = item.id"><i class="bx bx-chevron-right" aria-hidden="true" /></button></div>
+            <div class="today-actions"><span class="reason-tag therapist-tag"><i class="bx bx-user-check" aria-hidden="true" /> {{ item.dentist }}</span><span class="reason-tag" :title="item.treatment">{{ item.treatment }}</span><select :disabled="statusSaving" :value="item.status" class="status-pill status-select" :class="statusInfo(item.status).className" :aria-label="`Estado de la cita de ${patientName(item.patientId)}`" @change="changeStatus(item.id, $event)"><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select><button type="button" class="today-icon-button" :aria-label="`Ver cita de ${patientName(item.patientId)}`" @click="detailId = item.id"><i class="bx bx-chevron-right" aria-hidden="true" /></button></div>
           </article>
           <div v-if="!agenda.length" class="empty-state"><i class="bx bx-calendar-check" aria-hidden="true" /><strong>No hay citas para este día</strong><span>Selecciona otro día o agenda una nueva cita.</span></div>
         </div>

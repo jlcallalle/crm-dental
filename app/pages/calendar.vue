@@ -6,6 +6,8 @@ import { appointmentConflict, calendarRange, calendarSummary, clockLabel, durati
 import type { CalendarView } from '~/utils/calendar'
 useHead({ title: 'Agenda / Calendario | CRM Dental' })
 const { today, appointments, patientName } = useDentalDashboard()
+const agenda = useAppointmentStore()
+const statusSaving = ref(false)
 const user = useCurrentUser()
 const view = ref<CalendarView>('week')
 const date = ref(today.value)
@@ -54,19 +56,25 @@ function saved(appointment: Appointment) {
   if (dentist.value && dentist.value !== appointment.dentist) dentist.value = ''
   if (statusFilter.value && statusFilter.value !== appointment.status) statusFilter.value = ''
 }
-function changeStatus(event: Event) {
-  if (!selected.value) return
+async function changeStatus(event: Event) {
+  if (!selected.value || statusSaving.value) return
   const control = event.target as HTMLSelectElement
   const status = control.value as AppointmentStatus
   error.value = ''
   const candidate = { ...selected.value, status }
   if (appointmentConflict(appointments.value, candidate)) { control.value = selected.value.status; error.value = 'El odontólogo tiene otra cita en ese horario. Reprograma antes de reactivar esta cita.'; return }
-  selected.value.status = status; notice.value = `Cita ${statusInfo(status).label.toLowerCase()}.`
+  const item = selected.value
+  control.value = item.status
+  statusSaving.value = true
+  try { await agenda.update(item,{status}); notice.value = `Cita ${statusInfo(status).label.toLowerCase()}.` }
+  catch(cause) { error.value = appointmentErrorMessage(cause) }
+  finally { statusSaving.value = false }
 }
 </script>
 
 <template>
   <div class="calendar-page">
+    <AppointmentSyncNotice />
     <header class="calendar-topbar">
       <div><h1 class="calendar-title">Calendario</h1><p class="calendar-subtitle">Vista {{ view === 'week' ? 'semanal' : view === 'month' ? 'mensual' : 'diaria' }} de tus citas odontológicas</p></div>
       <div class="topbar-actions"><div class="therapist-filter"><label class="visually-hidden" for="calendar-dentist">Filtrar por odontólogo</label><select id="calendar-dentist" v-model="dentist" class="form-select"><option value="">Todos los odontólogos</option><option v-for="person in dentists" :key="person" :value="person">{{ person }}</option></select></div><button type="button" class="btn-session" @click="newAppointment()"><i class="bx bx-plus" aria-hidden="true" />Nueva cita</button></div>
@@ -81,7 +89,7 @@ function changeStatus(event: Event) {
     <div v-if="view === 'week'" class="calendar-grid-scroll" role="region" aria-label="Citas del período" tabindex="0"><div class="week-layout">
       <section v-for="day in range.days" :key="day" class="week-day-card" :class="{ today:day === today }" :aria-label="formatDate(day,{weekday:'long',day:'numeric',month:'long'})">
         <header class="calendar-week-heading"><button type="button" class="day-header" :aria-label="'Ver día ' + day" @click="openDay(day)"><span>{{ weekday(day) }}</span><strong>{{ dayNumber(day) }}</strong></button><button type="button" class="calendar-add-day" :disabled="day < today" :aria-label="'Nueva cita para ' + day" @click="newAppointment(day)"><i class="bx bx-plus" aria-hidden="true" /></button></header>
-        <button v-for="appointment in dayAppointments(day)" :key="appointment.id" class="session-chip" :class="themeStatus(appointment.status)" type="button" @click="selectAppointment(appointment.id)"><strong>{{ clockLabel(appointment.time) }}</strong><span>{{ patientName(appointment.patientId) }}</span><small>{{ appointment.treatment }}</small><small>{{ appointment.dentist }} · {{ durationMinutes(appointment) }} min</small><span class="visually-hidden">{{ statusInfo(appointment.status).label }}</span></button>
+        <button v-for="appointment in dayAppointments(day)" :key="appointment.id" class="session-chip" :class="themeStatus(appointment.status)" type="button" @click="selectAppointment(appointment.id)"><strong>{{ clockLabel(appointment.time) }}</strong><span>{{ patientName(appointment.patientId) }}</span><small>{{ appointment.treatment }}</small><small>{{ appointment.dentist }} · {{ durationMinutes(appointment) }} min</small><small v-if="appointment.consultingRoom">{{ appointment.consultingRoom }}</small><span class="visually-hidden">{{ statusInfo(appointment.status).label }}</span></button>
         <button v-if="!dayAppointments(day).length" type="button" class="empty-day empty-action" :disabled="day < today" :aria-label="'Sin citas. Nueva cita para ' + day" @click="newAppointment(day)">Sin citas</button>
       </section>
     </div></div>
@@ -96,8 +104,8 @@ function changeStatus(event: Event) {
       <div class="month-sessions-card"><h3>Citas del mes <span class="calendar-count">{{ periodAppointments.length }}</span></h3><CalendarAppointmentRows :appointments="periodAppointments" show-date @select="selectAppointment" /></div>
     </section>
     <section class="stats-panel" aria-label="Resumen del período"><div v-for="counter in counters" :key="counter.label" class="stat-item"><strong :class="'calendar-number-' + counter.color">{{ counter.value }}</strong><span>{{ counter.label }}</span></div></section>
-    <p class="calendar-storage-note"><i class="bx bx-info-circle" aria-hidden="true" />Las citas de esta agenda son temporales: se mantienen al navegar y se reinician al recargar.</p>
+    <p v-if="agenda.loaded.value && !agenda.loadError.value" class="calendar-storage-note"><i class="bx bx-info-circle" aria-hidden="true" />Citas consultadas en Supabase · Horario de la clínica: Lima, Perú.</p>
     <DentalDialog v-if="formOpen" :title="editing ? 'Editar cita' : 'Nueva cita'" @close="formOpen = false"><AppointmentForm :appointment="editing" :initial-date="formDate" :initial-dentist="dentist || undefined" embedded @saved="saved" @cancel="formOpen = false" /></DentalDialog>
-    <DentalDialog v-if="selected" :title="patientName(selected.patientId)" @close="selectedId = null"><div class="calendar-detail"><span class="status-pill" :class="statusInfo(selected.status).className">{{ statusInfo(selected.status).label }}</span><h3>{{ selected.treatment }}</h3><dl><div><dt>Fecha</dt><dd>{{ formatDate(selected.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}) }}</dd></div><div><dt>Horario</dt><dd>{{ clockLabel(selected.time) }} – {{ clockLabel(endTime(selected)) }} · {{ durationMinutes(selected) }} min</dd></div><div><dt>Odontólogo</dt><dd>{{ selected.dentist }}</dd></div></dl><label for="calendar-detail-status" class="form-label">Cambiar estado</label><select id="calendar-detail-status" :value="selected.status" class="form-select" @change="changeStatus($event)"><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select><p v-if="error" class="alert alert-danger mt-3" role="alert">{{ error }}</p><div class="dialog-actions mt-4"><NuxtLink :to="`/patients/${selected.patientId}`" class="btn btn-light">Historia clínica</NuxtLink><button class="calendar-new" type="button" @click="editAppointment">Editar / reprogramar</button></div></div></DentalDialog>
+    <DentalDialog v-if="selected" :title="patientName(selected.patientId)" @close="selectedId = null"><div class="calendar-detail"><span class="status-pill" :class="statusInfo(selected.status).className">{{ statusInfo(selected.status).label }}</span><h3>{{ selected.treatment }}</h3><dl><div><dt>Fecha</dt><dd>{{ formatDate(selected.date,{weekday:'long',day:'numeric',month:'long',year:'numeric'}) }}</dd></div><div><dt>Horario</dt><dd>{{ clockLabel(selected.time) }} – {{ clockLabel(endTime(selected)) }} · {{ durationMinutes(selected) }} min</dd></div><div><dt>Odontólogo</dt><dd>{{ selected.dentist }}</dd></div><div><dt>Consultorio</dt><dd>{{ selected.consultingRoom || 'Sin asignar' }}</dd></div></dl><label for="calendar-detail-status" class="form-label">Cambiar estado</label><select id="calendar-detail-status" :disabled="statusSaving" :value="selected.status" class="form-select" @change="changeStatus($event)"><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select><p v-if="error" class="alert alert-danger mt-3" role="alert">{{ error }}</p><div class="dialog-actions mt-4"><NuxtLink :to="`/patients/${selected.patientId}`" class="btn btn-light">Historia clínica</NuxtLink><button class="calendar-new" type="button" @click="editAppointment">Editar / reprogramar</button></div></div></DentalDialog>
   </div>
 </template>

@@ -12,5 +12,9 @@ export default defineNuxtRouteMiddleware(async to => {
     if (to.path.startsWith('/users') && session.profile?.role !== 'admin') return navigateTo('/', { replace: true })
     const store = usePatientStore()
     if (!store.loaded.value) await store.load()
+    if (to.path === '/' || to.path === '/calendar' || to.path.startsWith('/appointments')) {
+      const agenda = useAppointmentStore()
+      if (!agenda.loaded.value) await agenda.load()
+    }
   }
 })

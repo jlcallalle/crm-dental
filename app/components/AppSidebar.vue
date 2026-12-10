@@ -26,6 +26,7 @@ const currentUser = useCurrentUser()
             <li><NuxtLink to="/appointments/create" aria-label="Nueva cita" @click="$emit('navigate')"><i class="bx bx-calendar-plus sidebar-submenu-icon" aria-hidden="true" /><span>Nueva cita</span></NuxtLink></li>
           </ul>
         </li>
+        <li><NuxtLink to="/services" class="waves-effect" aria-label="Servicios" @click="$emit('navigate')"><i class="bx bx-list-check" aria-hidden="true" /><span>Servicios</span></NuxtLink></li>
         <li v-if="currentUser?.role === 'admin'"><NuxtLink to="/users" class="waves-effect" @click="$emit('navigate')"><i class="bx bx-group" aria-hidden="true" /><span>Usuarios</span></NuxtLink></li>
       </ul>
       <div class="sidebar-caption"><i class="mdi mdi-tooth-outline" aria-hidden="true" /><span>Todo para cuidar<br />más sonrisas.</span></div>

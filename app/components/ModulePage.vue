@@ -15,7 +15,6 @@ defineProps<{ title: string; description?: string }>()
       </div>
       <slot />
     </section>
-    <p class="demo-note mt-3">Datos de demostración. Los cambios se mantienen al navegar y se reinician al recargar.</p>
   </div>
 </template>
 
