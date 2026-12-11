@@ -85,6 +85,15 @@ export function supabaseAppointments(config: {url:string;secretKey:string}, fetc
       if (!rows[0]) throw new AppointmentDataError(502,'Supabase no confirmó el registro de la cita.')
       return rows[0]
     },
+    async remove(id:number,version:number) {
+      if (!Number.isSafeInteger(id) || id<1 || !Number.isInteger(version) || version<1) throw new AppointmentDataError(400,'Identificador o versión de cita no válidos.')
+      const current=await get(id)
+      if (!current) throw new AppointmentDataError(404,'Cita no encontrada.')
+      if (current.version!==version) throw new AppointmentDataError(409,'La cita cambió en otra sesión. Actualiza la agenda antes de eliminar.')
+      const {rows}=await request({id:`eq.${id}`,version:`eq.${version}`},'DELETE')
+      if (!rows[0]) throw new AppointmentDataError(409,'La cita cambió durante la eliminación. Actualiza la agenda antes de continuar.')
+      return rows[0]
+    },
     async update(id:number,changes:unknown,version:number) {
       if (!Number.isSafeInteger(id) || id<1 || !Number.isInteger(version) || version<1 || !changes || typeof changes!=='object' || Array.isArray(changes)) throw new AppointmentDataError(400,'Identificador, versión o datos de cita no válidos.')
       const current=await get(id)

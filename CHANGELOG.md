@@ -6,6 +6,8 @@ Cambios funcionales del proyecto, del más reciente al más antiguo. Las fechas 
 
 ### Agregado
 
+- Acciones en `/appointments`: selector de estado, formulario Ver / Editar y eliminación permanente con confirmación y control de versión.
+
 - Este historial de cambios y el comando `npm run changelog` para actualizar el registro de commits.
 
 ## 2026-12-11

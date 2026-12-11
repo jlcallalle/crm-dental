@@ -39,6 +39,7 @@ before(async () => {
     }
     if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, url.searchParams.get('id') === 'eq.999' ? [{id:999,data_json:{name:'Paciente adjuntos'},created_on:'2026-01-01',updated_at:'2026-01-01',version:1}] : [])
     if (url.pathname === '/rest/v1/crm_dental_appointments') {
+      if (req.method === 'DELETE') { const index=appointments.findIndex(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version')); return reply(res,200,index<0?[]:appointments.splice(index,1)) }
       if (req.method === 'POST') {const item={...body,id:appointments.length+1,version:1,updated_at:new Date().toISOString()};appointments.push(item);return reply(res,201,[item])}
       if (req.method === 'PATCH') {const item=appointments.find(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version'));if (!item) return reply(res,200,[]);Object.assign(item,body);return reply(res,200,[item])}
       return reply(res,200,url.searchParams.has('id')?appointments.filter(item=>`eq.${item.id}`===url.searchParams.get('id')):appointments)
@@ -145,6 +146,15 @@ test('authenticated appointment registration and status updates survive new requ
   assert.equal(updated.status,200);assert.equal((await updated.json()).version,2)
   const stale=await request(`/api/appointments/${saved.id}`,{method:'PATCH',headers,body:JSON.stringify({changes:{status:'cancelada'},version:1})})
   assert.equal(stale.status,409)
+  assert.equal((await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers:{'content-type':'application/json'},body:JSON.stringify({version:2})})).status,401)
+  assert.equal((await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers:{...headers,origin:'https://foreign.test'},body:JSON.stringify({version:2})})).status,403)
+  assert.equal((await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers,body:JSON.stringify({version:1})})).status,409)
+  assert.equal((await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers,body:JSON.stringify({version:0})})).status,400)
+  const removed=await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers,body:JSON.stringify({version:2})})
+  assert.equal(removed.status,200); assert.equal((await removed.json()).id,saved.id)
+  assert.ok(!(await (await request('/api/appointments',{headers:{cookie}})).json()).some(item=>item.id===saved.id))
+  assert.equal((await request(`/api/appointments/${saved.id}`,{method:'DELETE',headers,body:JSON.stringify({version:2})})).status,404)
+
 })
 
 

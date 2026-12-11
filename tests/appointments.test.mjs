@@ -74,3 +74,25 @@ test('migration protects clinical data, links patients and rejects overlaps atom
   assert.match(sql,/from public, anon, authenticated/)
   assert.doesNotMatch(sql,/insert into public.crm_dental_appointments/i)
 })
+
+test('deletion uses the exact appointment identifier and version, then returns the deleted record',async()=>{
+  let deletes=0
+  const db=supabaseAppointments(config,async(url,init)=>{
+    if(init.method==='GET') return response([row()])
+    deletes++
+    assert.equal(init.method,'DELETE')
+    assert.equal(new URL(url).searchParams.get('id'),'eq.8')
+    assert.equal(new URL(url).searchParams.get('version'),'eq.1')
+    assert.equal(init.headers.Prefer,'return=representation')
+    return response([row()])
+  })
+  assert.equal((await db.remove(8,1)).id,8)
+  assert.equal(deletes,1)
+  await assert.rejects(()=>db.remove(8,2),error=>error.statusCode===409)
+  assert.equal(deletes,1)
+  for(const [id,version] of [[0,1],[8,0],[NaN,1],[8,1.5]]) await assert.rejects(()=>db.remove(id,version),error=>error.statusCode===400)
+})
+test('missing and concurrently changed appointments cannot be deleted',async()=>{
+  await assert.rejects(()=>supabaseAppointments(config,async()=>response([])).remove(8,1),error=>error.statusCode===404)
+  await assert.rejects(()=>supabaseAppointments(config,async(url,init)=>response(init.method==='GET'?[row()]:[])).remove(8,1),error=>error.statusCode===409)
+})

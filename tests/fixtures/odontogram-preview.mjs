@@ -25,6 +25,7 @@ const upstream = createServer(async (req, res) => {
   if (url.pathname === '/auth/v1/token') return response(res, data.email === user.email && data.password === 'local-test-password' ? 200 : 400, data.password === 'local-test-password' && data.email === user.email ? { user } : {})
   if (url.pathname === '/auth/v1/admin/users/local-admin') return response(res, 200, user)
   if (url.pathname === '/rest/v1/crm_dental_appointments') {
+    if (req.method === 'DELETE') { const index=appointments.findIndex(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version')); return response(res,200,index<0?[]:appointments.splice(index,1)) }
     if (req.method === 'POST') {
       const item={...data,id:Math.max(0,...appointments.map(item=>item.id))+1,version:1,updated_at:new Date().toISOString()}
       appointments.push(item); return response(res,201,[item])

@@ -146,3 +146,5 @@ La ficha `/patients/:id` incluye la pestaña Historial de sesiones. Consulta las
 Verificación: `npm run test:patient-sessions`.
 
 El historial presenta tarjetas por mes, cinco sesiones recientes con opción Ver todas y detalle de sesión. Imprimir / PDF abre el diálogo del navegador para imprimir o elegir Guardar como PDF e incluye todos los registros del estado seleccionado. La vista de prueba `node tests/fixtures/odontogram-preview.mjs --sessions` usa exclusivamente citas ficticias.
+
+En `/appointments`, la columna Acciones permite cambiar el estado, abrir Ver / Editar y eliminar una cita tras confirmación. La eliminación es permanente y se refleja en la agenda y el historial de sesiones; el servidor verifica sesión, origen y versión antes de borrar. Las pruebas usan únicamente citas ficticias.

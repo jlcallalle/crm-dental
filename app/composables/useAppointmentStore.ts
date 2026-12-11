@@ -31,5 +31,10 @@ export function useAppointmentStore() {
   }
   const create=async(input:Omit<Appointment,'id'|'version'|'updatedAt'>)=>remember(await request<Appointment>('/api/appointments',{method:'POST',body:input}))
   const update=async(item:Appointment,changes:Partial<Appointment>)=>remember(await request<Appointment>(`/api/appointments/${item.id}`,{method:'PATCH',body:{changes,version:item.version}}))
-  return {appointments,pending,loaded,loading,loadError,load,create,update}
+  async function remove(item:Appointment) {
+    const deleted=await request<Appointment>(`/api/appointments/${item.id}`,{method:'DELETE',body:{version:item.version},retry:0})
+    appointments.value=appointments.value.filter(previous=>previous.id!==deleted.id)
+    return deleted
+  }
+  return {appointments,pending,loaded,loading,loadError,load,create,update,remove}
 }
