@@ -18,6 +18,7 @@ const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value
 const tab = ref('history')
 const tabs = [
   { id: 'history', label: 'Historia clínica', icon: 'bx bx-file' },
+  { id: 'sessions', label: 'Historial de sesiones', icon: 'bx bx-calendar-check' },
   { id: 'data', label: 'Datos del paciente', icon: 'bx bx-user' },
   { id: 'odontogram', label: 'Odontograma', icon: 'mdi mdi-tooth-outline' },
   { id: 'budget', label: 'Servicios y costos', icon: 'bx bx-receipt' },
@@ -116,7 +117,8 @@ function patientSaved(updated: Patient) {
       <div class="clinical-finance-summary"><div><span>Presupuesto total</span><strong>{{ money(total) }}</strong></div><div><span>Abonos registrados</span><strong>{{ money(paid) }}</strong></div><div><span>{{ total - paid < 0 ? 'Saldo a favor' : 'Saldo pendiente' }}</span><strong>{{ money(Math.abs(total - paid)) }}</strong></div></div>
       <section class="card"><div class="card-body"><ClinicalEvolution v-model="draft.evolution" :total="total" :today="today" :dentist="draft.dentist" /></div></section>
     </div>
-    <div v-if="tab !== 'data'" class="clinical-bottom-actions"><span class="text-muted">{{ dirty ? 'Guarda los cambios de las secciones de la historia.' : 'No hay cambios pendientes en la historia.' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveRecord">Guardar historia clínica</button></div>
-    <PatientAttachments :patient-id="patient.id" />
+    <div v-if="tab !== 'data' && tab !== 'sessions'" class="clinical-bottom-actions"><span class="text-muted">{{ dirty ? 'Guarda los cambios de las secciones de la historia.' : 'No hay cambios pendientes en la historia.' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveRecord">Guardar historia clínica</button></div>
+    <PatientSessionHistory v-if="tab === 'sessions'" :patient-id="patient.id" />
+    <PatientAttachments v-if="tab === 'history'" :patient-id="patient.id" />
   </div>
 </template>

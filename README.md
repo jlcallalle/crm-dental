@@ -134,3 +134,11 @@ Pruebas: `npm run test:attachments` y, después de compilar, `npm run test:auth`
 Cada adjunto nuevo incluye un tipo documental y una descripción opcional (máximo 1000 caracteres), persistidos como metadatos privados del objeto en Storage. El listado recupera estos datos con la API de información del objeto. Los archivos anteriores sin clasificación se muestran como Otro.
 
 El listado de adjuntos permite eliminar un archivo tras confirmar su nombre en un diálogo. La eliminación es permanente en Storage y borra sus metadatos; la API valida la sesión, el origen de la solicitud y la carpeta del paciente antes de ejecutar la operación.
+
+## Historial de sesiones
+
+La ficha `/patients/:id` incluye la pestaña Historial de sesiones. Consulta las citas de la agenda del paciente, ordenadas por fecha y hora descendentes, con tratamiento, odontólogo, consultorio, duración y estado. Incluye citas futuras y canceladas, filtro por estado, resumen de completadas y pendientes y actualización desde la agenda. La asistencia solo se cuenta a partir del estado Completada; no se deduce por la fecha.
+
+Verificación: `npm run test:patient-sessions`.
+
+El historial presenta tarjetas por mes, cinco sesiones recientes con opción Ver todas y detalle de sesión. Imprimir / PDF abre el diálogo del navegador para imprimir o elegir Guardar como PDF e incluye todos los registros del estado seleccionado. La vista de prueba `node tests/fixtures/odontogram-preview.mjs --sessions` usa exclusivamente citas ficticias.

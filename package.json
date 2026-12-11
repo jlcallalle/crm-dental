@@ -11,6 +11,7 @@
     "test:clinical": "node --test tests/clinical.test.mjs",
     "test:attachments": "node --test tests/patient-attachments.test.mjs",
     "test:dni": "node --test tests/dni.test.mjs",
+    "test:patient-sessions": "node --test tests/patient-sessions.test.mjs",
     "test:calendar": "node --test tests/calendar.test.mjs",
     "test:appointments": "node --test tests/appointments.test.mjs",
     "test:services": "node --test tests/services.test.mjs",

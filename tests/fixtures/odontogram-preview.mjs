@@ -8,7 +8,7 @@ import { createClinicalRecord, dentalServices } from '../../app/utils/clinical.t
 import { upsertEntries } from '../../app/utils/odontogram.ts'
 const user = { id: 'local-admin', email: 'admin@example.test', app_metadata: { crm_dental_role: 'admin' }, user_metadata: { name: 'Profesional de prueba' } }
 const services = dentalServices.map((name,index)=>({id:index+1,name,price:null,active:true,version:1}))
-const appointments = []
+const appointments = process.argv.includes('--sessions') ? Array.from({length:7},(_,index)=>({id:index+1,patient_id:1,appointment_date:index<4?`2026-12-${String(10-index).padStart(2,'0')}`:`2026-11-${20-index}`,start_time:'15:30',dentist:'Profesional de prueba',consulting_room:'Consultorio 1',treatment:index%2?'Control odontológico':'Evaluación general',status:['programado','confirmada','asistio','cancelada','no_asistio','asistio','asistio'][index],duration:45,version:1,updated_at:'2026-12-10T12:00:00.000Z'})) : []
 const patient = { name: 'Paciente de prueba local', birthday: '1990-01-01', dni: '12345678', documentType: 'DNI', status: 'consulta', clinicalRecord: createClinicalRecord('2026-01-01') }
 if (process.argv.includes('--pathologies')) {
   for (const [tooth, condition, surfaces] of [[18,'fracture',['distal']],[17,'crown',[]],[16,'caries',[]],[15,'restoration',[]],[14,'missing',[]],[11,'restoration',['distal']],[26,'endodontics',[]],[27,'implant',[]],[28,'unerupted',[]],[46,'caries',['occlusal']],[46,'restoration',['mesial']]]) {
