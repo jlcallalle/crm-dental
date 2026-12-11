@@ -96,3 +96,11 @@ test('missing and concurrently changed appointments cannot be deleted',async()=>
   await assert.rejects(()=>supabaseAppointments(config,async()=>response([])).remove(8,1),error=>error.statusCode===404)
   await assert.rejects(()=>supabaseAppointments(config,async(url,init)=>response(init.method==='GET'?[row()]:[])).remove(8,1),error=>error.statusCode===409)
 })
+
+test('missing DELETE privilege reports the required migration without blaming the API key',async()=>{
+  const db=supabaseAppointments(config,async(url,init)=>init.method==='GET'?response([row()]):response({code:'42501',message:'permission denied for table crm_dental_appointments'},403))
+  await assert.rejects(()=>db.remove(8,1),error=>error.statusCode===503 && error.message.includes('grant_crm_appointments_delete') && !error.message.includes('clave'))
+  const sql=readFileSync(new URL('../supabase/migrations/20261211224002_grant_crm_appointments_delete.sql',import.meta.url),'utf8')
+  assert.match(sql,/grant delete on table public\.crm_dental_appointments to service_role;/i)
+  assert.doesNotMatch(sql,/delete\s+from|truncate\s+|drop\s+|to\s+(anon|authenticated|public)\s*;/i)
+})

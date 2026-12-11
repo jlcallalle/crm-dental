@@ -148,3 +148,5 @@ Verificación: `npm run test:patient-sessions`.
 El historial presenta tarjetas por mes, cinco sesiones recientes con opción Ver todas y detalle de sesión. Imprimir / PDF abre el diálogo del navegador para imprimir o elegir Guardar como PDF e incluye todos los registros del estado seleccionado. La vista de prueba `node tests/fixtures/odontogram-preview.mjs --sessions` usa exclusivamente citas ficticias.
 
 En `/appointments`, la columna Acciones permite cambiar el estado, abrir Ver / Editar y eliminar una cita tras confirmación. La eliminación es permanente y se refleja en la agenda y el historial de sesiones; el servidor verifica sesión, origen y versión antes de borrar. Las pruebas usan únicamente citas ficticias.
+
+Si al eliminar una cita aparece un error de permisos (`42501`), aplica `supabase/migrations/20261211224002_grant_crm_appointments_delete.sql` en el SQL Editor del proyecto Dental. La migración concede únicamente DELETE a `service_role`, sin borrar registros ni abrir acceso público. Puede verificarse sin afectar datos con `SELECT has_table_privilege('service_role', 'public.crm_dental_appointments', 'DELETE');`; debe devolver `true`.

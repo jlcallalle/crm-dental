@@ -4,6 +4,10 @@ Cambios funcionales del proyecto, del más reciente al más antiguo. Las fechas 
 
 ## Sin publicar
 
+### Corregido
+
+- Eliminación de citas: migración `grant_crm_appointments_delete` para conceder DELETE únicamente a `service_role` y mensaje específico ante permisos faltantes (`42501`). La migración debe aplicarse al proyecto de Supabase antes de usar el borrado.
+
 ### Agregado
 
 - Acciones en `/appointments`: selector de estado, formulario Ver / Editar y eliminación permanente con confirmación y control de versión.

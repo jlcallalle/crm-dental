@@ -56,6 +56,7 @@ export function supabaseAppointments(config: {url:string;secretKey:string}, fetc
     try { response=await fetcher(url,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(15000)}) } catch { throw new AppointmentDataError(503,'No se pudo conectar con Supabase. La cita no se guardó.') }
     const data=await response.json().catch(()=>null)
     if (!response.ok) {
+      if (method==='DELETE' && data?.code==='42501') throw new AppointmentDataError(503,'Falta habilitar la eliminación de citas en Supabase. Aplica la migración grant_crm_appointments_delete.')
       if (['42P01','PGRST205'].includes(data?.code)) throw new AppointmentDataError(503,'Falta crear la tabla de citas. Aplica la migración create_crm_appointments en Supabase.')
       if (data?.code==='23P01') throw new AppointmentDataError(409,'El odontólogo ya tiene una cita en ese horario. Actualiza la agenda y elige otro turno.')
       if (data?.code==='23503') throw new AppointmentDataError(400,'El paciente no existe. Actualiza el listado de pacientes.')
