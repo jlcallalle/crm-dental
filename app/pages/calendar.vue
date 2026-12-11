@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Appointment, AppointmentStatus } from '~/types/dashboard'
 import { appointmentStatuses } from '~/types/dashboard'
+import { consultingRooms } from '~/config/consultingRooms'
 import { formatDate } from '~/composables/useDentalDashboard'
 import { appointmentConflict, calendarRange, calendarSummary, clockLabel, durationMinutes, endTime, movePeriod, validDate } from '~/utils/calendar'
 import type { CalendarView } from '~/utils/calendar'
@@ -13,6 +14,7 @@ const view = ref<CalendarView>('week')
 const date = ref(today.value)
 const dentist = ref('')
 const statusFilter = ref('')
+const roomFilter = ref('')
 const formOpen = ref(false)
 const editing = ref<Appointment>()
 const formDate = ref(today.value)
@@ -21,10 +23,11 @@ const notice = ref('')
 const error = ref('')
 const selected = computed(() => appointments.value.find(item => item.id === selectedId.value))
 const range = computed(() => calendarRange(view.value, validDate(date.value) ? date.value : today.value))
-const matches = computed(() => appointments.value.filter(item => (!dentist.value || item.dentist === dentist.value) && (!statusFilter.value || item.status === statusFilter.value)).sort((a,b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)))
+const matches = computed(() => appointments.value.filter(item => (!dentist.value || item.dentist === dentist.value) && (!statusFilter.value || item.status === statusFilter.value) && (!roomFilter.value || (roomFilter.value === '__unassigned__' ? !item.consultingRoom : item.consultingRoom === roomFilter.value))).sort((a,b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`)))
 const periodAppointments = computed(() => matches.value.filter(item => item.date >= range.value.start && item.date <= range.value.end))
 const stats = computed(() => calendarSummary(periodAppointments.value))
 const dentists = computed(() => [...new Set([user.value?.name, ...appointments.value.map(item => item.dentist)].filter(Boolean))].sort() as string[])
+const roomOptions = computed(() => [...new Set([...consultingRooms, ...appointments.value.map(item => item.consultingRoom).filter((room): room is string => !!room)])].sort((a,b) => a.localeCompare(b, 'es', {numeric:true})))
 const statusInfo = (status: AppointmentStatus) => appointmentStatuses.find(item => item.value === status)!
 const dayAppointments = (day: string) => matches.value.filter(item => item.date === day)
 const weekday = (day: string) => ['DOM','LUN','MAR','MIÉ','JUE','VIE','SÁB'][new Date(`${day}T12:00:00Z`).getUTCDay()]
@@ -55,6 +58,7 @@ function saved(appointment: Appointment) {
   date.value = appointment.date
   if (dentist.value && dentist.value !== appointment.dentist) dentist.value = ''
   if (statusFilter.value && statusFilter.value !== appointment.status) statusFilter.value = ''
+  if (roomFilter.value && (roomFilter.value === '__unassigned__' ? !!appointment.consultingRoom : roomFilter.value !== appointment.consultingRoom)) roomFilter.value = ''
 }
 async function changeStatus(event: Event) {
   if (!selected.value || statusSaving.value) return
@@ -85,7 +89,7 @@ async function changeStatus(event: Event) {
       <div class="nav-actions"><button type="button" class="nav-button" :aria-label="view === 'week' ? 'Semana anterior' : view === 'month' ? 'Mes anterior' : 'Día anterior'" @click="navigate(-1)"><i class="bx bx-chevron-left" aria-hidden="true" /></button><button type="button" class="nav-button nav-today" @click="date = today">Hoy</button><button type="button" class="nav-button" :aria-label="view === 'week' ? 'Semana siguiente' : view === 'month' ? 'Mes siguiente' : 'Día siguiente'" @click="navigate(1)"><i class="bx bx-chevron-right" aria-hidden="true" /></button></div>
       <h2 class="range-title text-capitalize" aria-live="polite">{{ heading }}</h2>
     </section>
-    <div class="calendar-secondary-filters"><div><label for="calendar-date">Ir a una fecha</label><input id="calendar-date" v-model="date" class="form-control" type="date" /></div><div><label for="calendar-status">Estado</label><select id="calendar-status" v-model="statusFilter" class="form-select"><option value="">Todos los estados</option><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select></div><div class="calendar-color-legend"><span v-for="status in appointmentStatuses" :key="status.value"><i :class="themeStatus(status.value)" />{{ status.label }}</span></div></div>
+    <div class="calendar-secondary-filters"><div><label for="calendar-date">Ir a una fecha</label><input id="calendar-date" v-model="date" class="form-control" type="date" /></div><div><label for="calendar-status">Estado</label><select id="calendar-status" v-model="statusFilter" class="form-select"><option value="">Todos los estados</option><option v-for="status in appointmentStatuses" :key="status.value" :value="status.value">{{ status.label }}</option></select></div><div><label for="calendar-room">Consultorio</label><select id="calendar-room" v-model="roomFilter" class="form-select"><option value="">Todos los consultorios</option><option v-for="room in roomOptions" :key="room" :value="room">{{ room }}</option><option value="__unassigned__">Sin asignar</option></select></div><div class="calendar-color-legend"><span v-for="status in appointmentStatuses" :key="status.value"><i :class="themeStatus(status.value)" />{{ status.label }}</span></div></div>
     <div v-if="view === 'week'" class="calendar-grid-scroll" role="region" aria-label="Citas del período" tabindex="0"><div class="week-layout">
       <section v-for="day in range.days" :key="day" class="week-day-card" :class="{ today:day === today }" :aria-label="formatDate(day,{weekday:'long',day:'numeric',month:'long'})">
         <header class="calendar-week-heading"><button type="button" class="day-header" :aria-label="'Ver día ' + day" @click="openDay(day)"><span>{{ weekday(day) }}</span><strong>{{ dayNumber(day) }}</strong></button><button type="button" class="calendar-add-day" :disabled="day < today" :aria-label="'Nueva cita para ' + day" @click="newAppointment(day)"><i class="bx bx-plus" aria-hidden="true" /></button></header>

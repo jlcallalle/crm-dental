@@ -19,9 +19,6 @@
 .clinical-note h3 { font-size: 12px; font-weight: 600; }
 .clinical-note p { white-space: pre-wrap; margin-bottom: 18px; overflow-wrap: anywhere; color: #667085; }
 .clinical-note p:last-child { margin: 0; }
-.clinical-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin: 56px 0 18px; }
-.clinical-signatures div { text-align: center; border-top: 1px solid #aeb7c4; padding: 12px 6px 0; }
-.clinical-signatures strong { display: block; font-size: 12px; }.clinical-signatures span { display: block; color: #7a819a; font-size: 11px; margin-top: 6px; }
 .clinical-entry-box { background: #fafbfc; padding: 20px; border: 1px solid #e9edf3; border-radius: 8px; }
 .clinical-total { color: #259f8d; font-size: 24px; }
 .clinical-table th { background: #eef2f7; color: #253047; font-size: 12px; white-space: nowrap; }
@@ -36,4 +33,4 @@
 .tooth-grid { display: grid; gap: 4px; }.temporary-teeth { max-width: 63%; margin: auto; }.tooth-button { color: var(--tooth-color); display: grid; justify-items: center; gap: 2px; padding: 8px 0; border: 1px solid transparent; border-radius: 6px; background: #fafbfc; }.tooth-button strong { color: #667085; font-size: 10px; }.tooth-button:hover, .tooth-button.selected { border-color: #556ee6; background: #edf0ff; }.tooth-surface-dots { display: flex; gap: 2px; }.tooth-surface-dots i { display: block; height: 4px; width: 4px; border-radius: 50%; background: #e2e8f0; }.tooth-surface-dots .marked { background: var(--tooth-color); }
 .tooth-editor { border: 1px solid #dce3ff; padding: 20px; background: #f8f9ff; border-radius: 8px; }
 @media (max-width: 991px) { .clinical-affiliation { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 575px) { .clinical-affiliation, .clinical-finance-summary { grid-template-columns: 1fr; }.clinical-save-actions, .clinical-save-actions .btn, .clinical-bottom-actions .btn { width: 100%; }.clinical-nav { gap: 4px; }.clinical-nav button { padding: 9px 10px; font-size: 11px; }.clinical-signatures { gap: 16px; }.clinical-entry-box { padding: 16px; } }
+@media (max-width: 575px) { .clinical-affiliation, .clinical-finance-summary { grid-template-columns: 1fr; }.clinical-save-actions, .clinical-save-actions .btn, .clinical-bottom-actions .btn { width: 100%; }.clinical-nav { gap: 4px; }.clinical-nav button { padding: 9px 10px; font-size: 11px; }.clinical-entry-box { padding: 16px; } }

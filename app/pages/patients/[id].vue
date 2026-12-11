@@ -108,8 +108,6 @@ function patientSaved(updated: Patient) {
         <div class="clinical-section-heading"><h2>IV. Plan de tratamiento</h2></div>
         <label for="record-plan" class="form-label">Plan de tratamiento</label><textarea id="record-plan" v-model="draft.treatmentPlan" class="form-control mb-3" rows="4" maxlength="6000" />
         <label for="record-observations" class="form-label">Observaciones</label><textarea id="record-observations" v-model="draft.observations" class="form-control" rows="3" maxlength="4000" />
-        <div class="clinical-signatures"><div><strong>{{ draft.dentist || 'Odontólogo responsable' }}</strong><span>Firma del odontólogo en el formato físico</span></div><div><strong>{{ patient.name }}</strong><span>Firma del paciente en el formato físico</span></div></div>
-        <small class="text-muted">Las líneas identifican a los firmantes del formato físico; no representan firmas electrónicas.</small>
       </div></section>
     </div>
     <section v-show="tab === 'odontogram'" class="clinical-odontogram-section"><ClinicalOdontogram v-model="draft.odontogram" :persist="persistOdontogram" :disabled="saving" :patient-name="patient.name" :record-number="recordNumber" :dentist="draft.dentist" /></section>
@@ -119,5 +117,6 @@ function patientSaved(updated: Patient) {
       <section class="card"><div class="card-body"><ClinicalEvolution v-model="draft.evolution" :total="total" :today="today" :dentist="draft.dentist" /></div></section>
     </div>
     <div v-if="tab !== 'data'" class="clinical-bottom-actions"><span class="text-muted">{{ dirty ? 'Guarda los cambios de las secciones de la historia.' : 'No hay cambios pendientes en la historia.' }}</span><button type="button" class="btn btn-primary" :disabled="!dirty || saving" @click="saveRecord">Guardar historia clínica</button></div>
+    <PatientAttachments :patient-id="patient.id" />
   </div>
 </template>

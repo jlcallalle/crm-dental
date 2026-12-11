@@ -121,3 +121,16 @@ Ejecuta `npm run test:clinical` para verificar cálculos, edades y numeración d
 - `public/theme/images/`: avatar y recursos gráficos del tema.
 
 `theme-mininal` se conserva como referencia original. Sus estilos exportados tenían selectores `data-v-*` de Vue; las copias utilizadas por Nuxt eliminan esos identificadores para aplicarse a los nuevos componentes.
+
+
+## Adjuntos del paciente
+
+Al final de la ficha `/patients/:id` se pueden cargar y descargar JPG, PNG, WebP y PDF de hasta 3 MB por archivo. Cada carga se guarda inmediatamente, de forma independiente al botón Guardar historia clínica.
+
+Los archivos se almacenan en el bucket privado `crm-dental-attachments`, dentro de `patients/<id>/`. El servidor crea el bucket al primer archivo si aún no existe, con restricciones de tamaño y formato. No requiere una tabla nueva ni políticas de acceso público: el servidor usa la clave privada existente y comprueba la sesión, el rol del CRM y la existencia del paciente en cada operación. Un bucket público con ese nombre se rechaza. No se guardan enlaces públicos ni se exponen las claves en el navegador.
+
+Pruebas: `npm run test:attachments` y, después de compilar, `npm run test:auth`. Se usan archivos ficticios y un almacenamiento simulado, sin consumir almacenamiento del proyecto real.
+
+Cada adjunto nuevo incluye un tipo documental y una descripción opcional (máximo 1000 caracteres), persistidos como metadatos privados del objeto en Storage. El listado recupera estos datos con la API de información del objeto. Los archivos anteriores sin clasificación se muestran como Otro.
+
+El listado de adjuntos permite eliminar un archivo tras confirmar su nombre en un diálogo. La eliminación es permanente en Storage y borra sus metadatos; la API valida la sesión, el origen de la solicitud y la carpeta del paciente antes de ejecutar la operación.

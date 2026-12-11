@@ -1,3 +1,5 @@
+import { storageMock } from './storage-mock.mjs'
+const handleStorage = storageMock()
 // Isolated UI verification server: fictitious records, no .env and no cloud access.
 import { createServer } from 'node:http'
 import { spawn } from 'node:child_process'
@@ -17,6 +19,7 @@ if (process.argv.includes('--pathologies')) {
 let row = { id: 1, data_json: patient, created_on: '2026-01-01', updated_at: '2026-01-01T12:00:00.000Z', version: 1 }
 const response = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 const upstream = createServer(async (req, res) => {
+    if (await handleStorage(req,res)) return
   let text = ''; for await (const chunk of req) text += chunk
   const data = text ? JSON.parse(text) : null, url = new URL(req.url, 'http://127.0.0.1')
   if (url.pathname === '/auth/v1/token') return response(res, data.email === user.email && data.password === 'local-test-password' ? 200 : 400, data.password === 'local-test-password' && data.email === user.email ? { user } : {})

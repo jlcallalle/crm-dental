@@ -1,3 +1,5 @@
+import { storageMock } from './fixtures/storage-mock.mjs'
+const handleStorage = storageMock()
 import assert from 'node:assert/strict'
 import { test, before, after } from 'node:test'
 import { createServer } from 'node:http'
@@ -20,6 +22,7 @@ const signIn = (email = 'admin@example.test', pass = password, extra = {}) => re
 const cookieOf = response => response.headers.getSetCookie().find(cookie => cookie.startsWith('crm-dental-session=') && !cookie.startsWith('crm-dental-session=;'))?.split(';')[0]
 before(async () => {
   upstream = createServer(async (req, res) => {
+    if (await handleStorage(req,res)) return
     let text = ''; for await (const chunk of req) text += chunk
     const body = text ? JSON.parse(text) : null
     const url = new URL(req.url, 'http://localhost')
@@ -34,7 +37,7 @@ before(async () => {
     if (url.pathname.startsWith('/auth/v1/admin/users/')) {
       const user = users.get(url.pathname.split('/').at(-1)); return reply(res, user ? 200 : 404, user ?? {})
     }
-    if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, [])
+    if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, url.searchParams.get('id') === 'eq.999' ? [{id:999,data_json:{name:'Paciente adjuntos'},created_on:'2026-01-01',updated_at:'2026-01-01',version:1}] : [])
     if (url.pathname === '/rest/v1/crm_dental_appointments') {
       if (req.method === 'POST') {const item={...body,id:appointments.length+1,version:1,updated_at:new Date().toISOString()};appointments.push(item);return reply(res,201,[item])}
       if (req.method === 'PATCH') {const item=appointments.find(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version'));if (!item) return reply(res,200,[]);Object.assign(item,body);return reply(res,200,[item])}
@@ -142,4 +145,44 @@ test('authenticated appointment registration and status updates survive new requ
   assert.equal(updated.status,200);assert.equal((await updated.json()).version,2)
   const stale=await request(`/api/appointments/${saved.id}`,{method:'PATCH',headers,body:JSON.stringify({changes:{status:'cancelada'},version:1})})
   assert.equal(stale.status,409)
+})
+
+
+test('patient attachments require authentication, respect origin and patient boundaries, and persist uploads', async () => {
+  const base='/api/patients/999/attachments'
+  assert.equal((await request(base)).status,401)
+  assert.equal((await request(base,{method:'POST',body:'test'})).status,401)
+  assert.equal((await request(base+'/invalid.pdf')).status,401)
+  assert.equal((await request(base+'/invalid.pdf',{method:'DELETE'})).status,401)
+  const cookie=cookieOf(await signIn()), headers={cookie,'content-type':'application/pdf','x-file-name':'placa.pdf','x-attachment-metadata':encodeURIComponent(JSON.stringify({category:'Resultado de examen',description:'Radiografía panorámica de control'}))}
+  assert.equal((await request('/api/patients/998/attachments',{headers:{cookie}})).status,404)
+  assert.equal((await request(base,{method:'POST',headers:{...headers,origin:'https://foreign.test'},body:'%PDF-1.4'})).status,403)
+  assert.deepEqual(await (await request(base,{headers:{cookie}})).json(),[])
+  assert.equal((await request(base,{method:'POST',headers,body:'not a PDF'})).status,415)
+  const bytes=Buffer.from('%PDF-1.4\nTest\n%%EOF')
+  const uploaded=await request(base,{method:'POST',headers,body:bytes})
+  assert.equal(uploaded.status,200)
+  const file=await uploaded.json()
+  assert.equal(file.name,'placa.pdf')
+  assert.equal(file.category,'Resultado de examen'); assert.equal(file.description,'Radiografía panorámica de control')
+  const listed=await (await request(base,{headers:{cookie}})).json()
+  assert.equal(listed.length,1); assert.equal(listed[0].key,file.key)
+  assert.equal(listed[0].category,file.category); assert.equal(listed[0].description,file.description)
+  assert.equal((await request(base,{method:'POST',headers:{...headers,'x-attachment-metadata':'%not-json'},body:bytes})).status,400)
+  assert.equal((await request(base,{method:'POST',headers:{...headers,'x-attachment-metadata':encodeURIComponent(JSON.stringify({category:'Inválido'}))},body:bytes})).status,400)
+  const download=await request(base+'/'+file.key,{headers:{cookie}})
+  assert.equal(download.status,200)
+  assert.equal(download.headers.get('cache-control'),'no-store')
+  assert.equal(download.headers.get('content-type'),'application/pdf')
+  assert.match(download.headers.get('content-disposition'),/^attachment;/)
+  assert.deepEqual(Buffer.from(await download.arrayBuffer()),bytes)
+  assert.equal((await request('/api/patients/998/attachments/'+file.key,{headers:{cookie}})).status,404)
+  assert.equal((await request(base+'/'+file.key,{method:'DELETE',headers:{cookie,origin:'https://foreign.test'}})).status,403)
+  assert.equal((await request('/api/patients/998/attachments/'+file.key,{method:'DELETE',headers:{cookie}})).status,404)
+  assert.equal((await request(base+'/invalid.pdf',{method:'DELETE',headers:{cookie}})).status,400)
+  assert.equal((await (await request(base,{headers:{cookie}})).json()).length,1)
+  assert.equal((await request(base+'/'+file.key,{method:'DELETE',headers:{cookie}})).status,200)
+  assert.deepEqual(await (await request(base,{headers:{cookie}})).json(),[])
+  assert.equal((await request(base+'/'+file.key,{headers:{cookie}})).status,404)
+
 })
