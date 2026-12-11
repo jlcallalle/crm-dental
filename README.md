@@ -2,6 +2,10 @@
 
 Dashboard en Nuxt 4 y Vue 3, adaptado del diseño HTML de `theme-mininal`.
 
+## Historial de cambios
+
+Consulta [CHANGELOG.md](CHANGELOG.md) para ver las mejoras por fecha y el registro de commits. Ejecuta `npm run changelog` después de crear commits para actualizar el registro automático; las notas funcionales se conservan. Los cambios pendientes se documentan en **Sin publicar**.
+
 ## Ejecutar
 
 ```bash
