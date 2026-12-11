@@ -118,7 +118,11 @@ async function createPatient() {
     </div>
     <div class="row">
       <div class="col-md-6 mb-3"><label for="patient-civil-status" class="form-label">Estado civil</label><select id="patient-civil-status" v-model="patientForm.civilStatus" class="form-select"><option value="">No registrado</option><option>Soltero/a</option><option>Casado/a</option><option>Conviviente</option><option>Divorciado/a</option><option>Viudo/a</option><option>Otro</option></select></div>
-      <div class="col-md-6 mb-3"><label for="patient-landline" class="form-label">Teléfono fijo</label><input id="patient-landline" v-model="patientForm.landline" class="form-control" type="tel" maxlength="20" /></div>
+      <div class="col-md-6 mb-3"><label for="patient-landline" class="form-label">Telefono</label><input id="patient-landline" v-model="patientForm.landline" class="form-control" type="tel" maxlength="20" /></div>
+    </div>
+    <div class="mb-3">
+      <label for="patient-occupation" class="form-label">Ocupación</label>
+      <input id="patient-occupation" v-model="patientForm.occupation" class="form-control" maxlength="100" />
     </div>
     <div class="mb-3"><label for="patient-origin" class="form-label">Lugar de procedencia</label><input id="patient-origin" v-model="patientForm.origin" class="form-control" maxlength="150" /></div>
     <div class="mb-3">
@@ -136,7 +140,7 @@ async function createPatient() {
       <select id="referralSource" v-model="patientForm.referralSource" class="form-select" aria-describedby="referral-help">
         <option value="unspecified">No especificado</option><option value="website">Página web</option>
         <option value="google">Google</option><option value="ai">ChatGPT - Gemini</option>
-        <option value="recommendation">Recomendación</option><option value="other">Otro</option>
+        <option value="recommendation">Recomendación</option><option value="vecino_alamo">Vecino Alamo</option><option value="other">Otro</option>
       </select>
       <small id="referral-help" class="text-muted">Selecciona un solo origen, según lo que indique el paciente.</small>
     </div>
@@ -163,10 +167,6 @@ async function createPatient() {
       </div>
       <div v-if="patientForm.medicationAllergy === 'yes'" class="mt-2"><label for="patient-allergies" class="form-label">¿A qué medicamento?</label><input id="patient-allergies" v-model="patientForm.allergyDetails" class="form-control" required maxlength="500" /></div>
     </fieldset>
-    <div class="mb-3">
-      <label for="patient-occupation" class="form-label">Ocupación</label>
-      <input id="patient-occupation" v-model="patientForm.occupation" class="form-control" maxlength="100" />
-    </div>
     <p v-if="formError" class="text-danger" role="alert">{{ formError }}</p>
     <div class="d-flex gap-2">
       <button type="submit" class="btn btn-primary waves-effect waves-light" :disabled="dniPending">{{ saving ? 'Guardando…' : patient ? 'Guardar datos del paciente' : 'Guardar paciente' }}</button>

@@ -135,7 +135,7 @@ export function validatePatient(value: unknown): Omit<Patient, 'id' | 'version' 
     phone: text(input.phone, 'Celular', 20), email, address: text(input.address, 'Dirección', 250), referralSource: text(input.referralSource, 'Origen', 100),
     diagnosis: record?.diagnosis ?? text(input.diagnosis, 'Diagnóstico', 250), diagnosisDetail: record?.diagnosisDetail ?? text(input.diagnosisDetail, 'Detalle del diagnóstico'),
     history: text(input.history, 'Antecedentes personales'), occupation: text(input.occupation, 'Ocupación', 100), painScore: amount(input.painScore ?? 0, 'EVA', 10),
-    civilStatus: text(input.civilStatus, 'Estado civil', 100), landline: text(input.landline, 'Teléfono fijo', 20), origin: text(input.origin, 'Procedencia', 150),
+    civilStatus: text(input.civilStatus, 'Estado civil', 100), landline: text(input.landline, 'Telefono', 20), origin: text(input.origin, 'Procedencia', 150),
     familyHistory: text(input.familyHistory, 'Antecedentes familiares'), medicationAllergy: allergy as Patient['medicationAllergy'], allergyDetails, clinicalRecord: record
   }
 }

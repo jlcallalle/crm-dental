@@ -18,8 +18,8 @@ const dirty = computed(() => JSON.stringify(draft.value) !== savedSnapshot.value
 const tab = ref('history')
 const tabs = [
   { id: 'history', label: 'Historia clínica', icon: 'bx bx-file' },
-  { id: 'sessions', label: 'Historial de sesiones', icon: 'bx bx-calendar-check' },
   { id: 'data', label: 'Datos del paciente', icon: 'bx bx-user' },
+  { id: 'sessions', label: 'Historial de sesiones', icon: 'bx bx-calendar-check' },
   { id: 'odontogram', label: 'Odontograma', icon: 'mdi mdi-tooth-outline' },
   { id: 'budget', label: 'Servicios y costos', icon: 'bx bx-receipt' },
   { id: 'evolution', label: 'Evolución y pagos', icon: 'bx bx-history' }
@@ -89,8 +89,8 @@ function patientSaved(updated: Patient) {
           <div><dt>Fecha de nacimiento</dt><dd>{{ formatDate(patient.birthday, { day: '2-digit', month: '2-digit', year: 'numeric' }) }}</dd></div><div><dt>Estado civil</dt><dd>{{ patient.civilStatus || 'No registrado' }}</dd></div>
           <div><dt>Documento de identidad</dt><dd>{{ patient.documentType ?? 'DNI' }} {{ patient.dni || '—' }}</dd></div><div><dt>Dirección</dt><dd>{{ patient.address || 'No registrada' }}</dd></div>
           <div><dt>Ocupación</dt><dd>{{ patient.occupation || 'No registrada' }}</dd></div><div><dt>Lugar de procedencia</dt><dd>{{ patient.origin || 'No registrado' }}</dd></div>
-          <div><dt>Teléfono fijo</dt><dd>{{ patient.landline || '—' }}</dd></div><div><dt>Celular</dt><dd>{{ patient.phone || '—' }}</dd></div>
-          <div><dt>Correo electrónico</dt><dd>{{ patient.email || '—' }}</dd></div><div><dt>Cómo se enteró de la clínica</dt><dd>{{ ({ website: 'Página web', google: 'Google', ai: 'ChatGPT - Gemini', recommendation: 'Recomendación', other: 'Otro' } as Record<string, string>)[patient.referralSource ?? ''] || 'No especificado' }}</dd></div>
+          <div><dt>Telefono</dt><dd>{{ patient.landline || '—' }}</dd></div><div><dt>Celular</dt><dd>{{ patient.phone || '—' }}</dd></div>
+          <div><dt>Correo electrónico</dt><dd>{{ patient.email || '—' }}</dd></div><div><dt>Cómo se enteró de la clínica</dt><dd>{{ ({ website: 'Página web', google: 'Google', ai: 'ChatGPT - Gemini', recommendation: 'Recomendación', vecino_alamo: 'Vecino Alamo', other: 'Otro' } as Record<string, string>)[patient.referralSource ?? ''] || 'No especificado' }}</dd></div>
         </dl>
         <div class="clinical-note"><h3>Antecedentes patológicos personales</h3><p>{{ patient.history || 'No registrados' }}</p><h3>Antecedentes patológicos familiares</h3><p>{{ patient.familyHistory || 'No registrados' }}</p></div>
       </div></section>
