@@ -1,6 +1,7 @@
 import type { Patient } from '../../app/types/dashboard'
 import type { ClinicalRecord, OdontogramEntry, OdontogramStatus, ToothSurface } from '../../app/types/clinical'
 import { toothRows, toothConditions } from '../../app/utils/clinical.ts'
+import { validateStoredPayments, PaymentError } from './payment-validation.ts'
 
 export class PatientDataError extends Error {
   statusCode: number
@@ -130,12 +131,14 @@ export function validatePatient(value: unknown): Omit<Patient, 'id' | 'version' 
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) invalid('Correo electrónico no válido.')
   if (!Number.isInteger(input.painScore ?? 0)) invalid('EVA debe ser un entero entre 0 y 10.')
   const record = input.clinicalRecord == null ? undefined : clinical(input.clinicalRecord)
+  let payments:Patient['payments']
+  try { payments=validateStoredPayments(input.payments) } catch(error) { if(error instanceof PaymentError) invalid(error.message); throw error }
   return {
     name, birthday: date(input.birthday, 'Fecha de nacimiento'), dni, documentType: documentType as Patient['documentType'], status: status as Patient['status'],
     phone: text(input.phone, 'Celular', 20), email, address: text(input.address, 'Dirección', 250), referralSource: text(input.referralSource, 'Origen', 100),
     diagnosis: record?.diagnosis ?? text(input.diagnosis, 'Diagnóstico', 250), diagnosisDetail: record?.diagnosisDetail ?? text(input.diagnosisDetail, 'Detalle del diagnóstico'),
     history: text(input.history, 'Antecedentes personales'), occupation: text(input.occupation, 'Ocupación', 100), painScore: amount(input.painScore ?? 0, 'EVA', 10),
     civilStatus: text(input.civilStatus, 'Estado civil', 100), landline: text(input.landline, 'Telefono', 20), origin: text(input.origin, 'Procedencia', 150),
-    familyHistory: text(input.familyHistory, 'Antecedentes familiares'), medicationAllergy: allergy as Patient['medicationAllergy'], allergyDetails, clinicalRecord: record
+    familyHistory: text(input.familyHistory, 'Antecedentes familiares'), medicationAllergy: allergy as Patient['medicationAllergy'], allergyDetails, clinicalRecord: record, payments
   }
 }

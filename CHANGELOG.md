@@ -4,6 +4,28 @@ Cambios funcionales del proyecto, del más reciente al más antiguo. Las fechas 
 
 ## Sin publicar
 
+- Pagos inicia con la opción **Pagar citas** seleccionada.
+
+### Pagos
+
+- Registro Manual incluye Sesiones editables (desde 1) y Precio por sesión; total calculado y validado en servidor, conservando cantidad y precio en el historial, detalle y CSV. Los pagos anteriores mantienen su importe original.
+
+- Formulario de pago por citas con Sesiones y Precio por sesión en dos columnas, precio inicial S/ 50.00 y Notas debajo. Se retira el selector Método de pago; los registros nuevos sin método se guardan como no registrado.
+
+- Nombre **Registro Manual** aplicado a selección, monto, resumen, mensajes, detalle y exportación de Pagos. Se mantienen los registros existentes.
+
+- Botón de registro de adelanto renombrado a **Registro Manual**.
+
+- Filtro mensual de Pagos con mes y año centrados, flechas laterales sin fondo y sin icono de calendario, según la referencia visual.
+
+- Nuevo módulo `/payments` en el sidebar: pagos de citas y adelantos sin paquetes, métodos de pago, notas, historial mensual por paciente, detalle y exportación CSV.
+- Persistencia en `data_json.payments` de la ficha de Supabase, con importes en céntimos, comprobación de versión, idempotencia y protección frente a modificación por el formulario de pacientes.
+- Inclusión de abonos anteriores de evolución clínica y conservación de pagos de pacientes archivados.
+
+### Eliminado
+
+- Pestaña Servicios y costos en el detalle del paciente. El catálogo continúa disponible en el módulo Servicios del sidebar.
+
 ### Corregido
 
 - Eliminación de citas: migración `grant_crm_appointments_delete` para conceder DELETE únicamente a `service_role` y mensaje específico ante permisos faltantes (`42501`). La migración debe aplicarse al proyecto de Supabase antes de usar el borrado.

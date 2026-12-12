@@ -150,3 +150,16 @@ El historial presenta tarjetas por mes, cinco sesiones recientes con opción Ver
 En `/appointments`, la columna Acciones permite cambiar el estado, abrir Ver / Editar y eliminar una cita tras confirmación. La eliminación es permanente y se refleja en la agenda y el historial de sesiones; el servidor verifica sesión, origen y versión antes de borrar. Las pruebas usan únicamente citas ficticias.
 
 Si al eliminar una cita aparece un error de permisos (`42501`), aplica `supabase/migrations/20261211224002_grant_crm_appointments_delete.sql` en el SQL Editor del proyecto Dental. La migración concede únicamente DELETE a `service_role`, sin borrar registros ni abrir acceso público. Puede verificarse sin afectar datos con `SELECT has_table_privilege('service_role', 'public.crm_dental_appointments', 'DELETE');`; debe devolver `true`.
+
+
+## Pagos
+
+El módulo `/payments` permite registrar pagos vinculados a una o varias citas y registros manuales sin citas asociadas. No utiliza paquetes. Registro Manual permite indicar una cantidad de sesiones y un precio unitario sin asociar citas; el servidor calcula el total y conserva ambos valores. Incluye fecha de recepción, importe y notas. El formulario no solicita método de pago; los registros nuevos se guardan como no registrado, conservando los métodos de pagos anteriores. En pago por citas, muestra Sesiones y Precio por sesión en dos columnas, con precio inicial de S/ 50.00. El historial se filtra por mes y búsqueda de paciente o diagnóstico, muestra detalle por paciente y se exporta como CSV compatible con Excel.
+
+Los nuevos registros se almacenan en `data_json.payments` de `crm_dental_patients`, mediante `/api/payments`, sin tablas ni permisos nuevos. Se guardan importes enteros en céntimos, la identidad del usuario que registra el pago y una copia del detalle de las citas. No se modifica su estado de asistencia. Las citas canceladas, inasistencias y citas ya pagadas no se pueden seleccionar para nuevos pagos. Los registros manuales no se asignan automáticamente a citas.
+
+La operación comprueba sesión, origen, fechas, pertenencia de las citas y versión de la ficha. El identificador de solicitud evita duplicados al reintentar el mismo registro. Los pagos son de solo lectura en el formulario genérico del paciente y no se editan ni eliminan desde este módulo. Se conserva el registro de pacientes archivados para el historial financiero. Se admiten hasta 1000 nuevos pagos por paciente y un máximo de 2,5 millones de caracteres por ficha al agregar pagos.
+
+Los abonos anteriores de `clinicalRecord.evolution` se muestran como **Abono de evolución clínica**, sin copiarlos ni modificarlos. La sección clínica conserva su comportamiento actual; el nuevo módulo registra ingresos y no calcula deudas ni saldos sobre servicios que no tengan un presupuesto definido.
+
+Pruebas con datos ficticios: `npm run test:payments` y, después de `npm run build`, `npm run test:auth`. No se envían transferencias ni se procesan cobros bancarios: se registran los pagos recibidos por la clínica.

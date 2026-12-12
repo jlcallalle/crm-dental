@@ -1,4 +1,5 @@
 import type { ClinicalRecord } from './clinical'
+import type { PaymentRecord } from './payment'
 
 export type AppointmentStatus = 'programado' | 'confirmada' | 'asistio' | 'cancelada' | 'no_asistio'
 
@@ -40,6 +41,7 @@ export interface Patient {
   version?: number
   updatedAt?: string
   deletedAt?: string
+  payments?: PaymentRecord[]
 }
 
 export interface Appointment {

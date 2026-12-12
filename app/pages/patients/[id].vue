@@ -21,7 +21,6 @@ const tabs = [
   { id: 'data', label: 'Datos del paciente', icon: 'bx bx-user' },
   { id: 'sessions', label: 'Historial de sesiones', icon: 'bx bx-calendar-check' },
   { id: 'odontogram', label: 'Odontograma', icon: 'mdi mdi-tooth-outline' },
-  { id: 'budget', label: 'Servicios y costos', icon: 'bx bx-receipt' },
   { id: 'evolution', label: 'Evolución y pagos', icon: 'bx bx-history' }
 ]
 const notice = ref('')
@@ -112,7 +111,6 @@ function patientSaved(updated: Patient) {
       </div></section>
     </div>
     <section v-show="tab === 'odontogram'" class="clinical-odontogram-section"><ClinicalOdontogram v-model="draft.odontogram" :persist="persistOdontogram" :disabled="saving" :patient-name="patient.name" :record-number="recordNumber" :dentist="draft.dentist" /></section>
-    <section v-show="tab === 'budget'" class="card"><div class="card-body"><ClinicalBudget v-model="draft.budget" /></div></section>
     <div v-show="tab === 'evolution'">
       <div class="clinical-finance-summary"><div><span>Presupuesto total</span><strong>{{ money(total) }}</strong></div><div><span>Abonos registrados</span><strong>{{ money(paid) }}</strong></div><div><span>{{ total - paid < 0 ? 'Saldo a favor' : 'Saldo pendiente' }}</span><strong>{{ money(Math.abs(total - paid)) }}</strong></div></div>
       <section class="card"><div class="card-body"><ClinicalEvolution v-model="draft.evolution" :total="total" :today="today" :dentist="draft.dentist" /></div></section>

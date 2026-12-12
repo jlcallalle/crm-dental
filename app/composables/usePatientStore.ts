@@ -30,5 +30,5 @@ export function usePatientStore() {
     return saved
   }
   async function restore(patient: Patient) { return remember(await request<Patient>(`/api/patients/${patient.id}/restore`,{method:'POST',body:{version:patient.version}})) }
-  return { patients, loaded, loadError, load, create, update, remove, restore }
+  return { patients, loaded, loadError, load, create, update, remove, restore, remember }
 }

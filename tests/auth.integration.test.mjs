@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { storageMock } from './fixtures/storage-mock.mjs'
 const handleStorage = storageMock()
 import assert from 'node:assert/strict'
@@ -13,6 +14,7 @@ const users = new Map([
 ])
 let child, upstream, baseURL, output = ''
 const appointments = []
+let paymentPatient={id:999,data_json:{name:'Paciente de pagos',birthday:'1990-01-01',dni:'87654321'},created_on:'2026-01-01',updated_at:'2026-01-01T12:00:00Z',version:1}
 const password = 'local-test-password'
 const reply = (res, status, body) => { res.writeHead(status, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 const request = (path, options = {}) => fetch(`${baseURL}${path}`, { redirect: 'manual', signal: AbortSignal.timeout(15000), ...options })
@@ -37,7 +39,14 @@ before(async () => {
     if (url.pathname.startsWith('/auth/v1/admin/users/')) {
       const user = users.get(url.pathname.split('/').at(-1)); return reply(res, user ? 200 : 404, user ?? {})
     }
-    if (url.pathname === '/rest/v1/crm_dental_patients') return reply(res, 200, url.searchParams.get('id') === 'eq.999' ? [{id:999,data_json:{name:'Paciente adjuntos'},created_on:'2026-01-01',updated_at:'2026-01-01',version:1}] : [])
+    if (url.pathname === '/rest/v1/crm_dental_patients') {
+      if(url.searchParams.has('id')&&url.searchParams.get('id')!=='eq.999') return reply(res,200,[])
+      if(req.method==='PATCH') {
+        if(url.searchParams.get('version')!==`eq.${paymentPatient.version}`) return reply(res,200,[])
+        paymentPatient={...paymentPatient,...body,updated_at:new Date().toISOString()}
+      }
+      return reply(res,200,[paymentPatient])
+    }
     if (url.pathname === '/rest/v1/crm_dental_appointments') {
       if (req.method === 'DELETE') { const index=appointments.findIndex(item=>`eq.${item.id}`===url.searchParams.get('id') && `eq.${item.version}`===url.searchParams.get('version')); return reply(res,200,index<0?[]:appointments.splice(index,1)) }
       if (req.method === 'POST') {const item={...body,id:appointments.length+1,version:1,updated_at:new Date().toISOString()};appointments.push(item);return reply(res,201,[item])}
@@ -69,10 +78,10 @@ after(async () => {
 })
 
 test('private pages and APIs reject anonymous and forged sessions', async () => {
-  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create', '/calendar', '/services']) {
+  for (const path of ['/', '/patients', '/patients/create', '/users', '/users/create', '/calendar', '/services', '/payments']) {
     const response = await request(path); assert.equal(response.status, 302, path); assert.equal(response.headers.get('location'), '/login')
   }
-  for (const path of ['/api/users', '/api/patients', '/api/services', '/api/appointments']) assert.equal((await request(path)).status, 401)
+  for (const path of ['/api/users', '/api/patients', '/api/services', '/api/appointments', '/api/payments']) assert.equal((await request(path)).status, 401)
   assert.equal((await request('/api/appointments',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401)
   assert.equal((await request('/api/reniec/dni',{method:'POST',headers:{'content-type':'application/json'},body:'{"dni":"12345678"}'})).status,401)
   const result = await request('/api/auth/session', { headers: { cookie: 'crm-dental-session=admin' } })
@@ -195,4 +204,45 @@ test('patient attachments require authentication, respect origin and patient bou
   assert.deepEqual(await (await request(base,{headers:{cookie}})).json(),[])
   assert.equal((await request(base+'/'+file.key,{headers:{cookie}})).status,404)
 
+})
+
+
+test('payments persist exact amounts, survive retries and patient edits, and enforce ownership and CSRF',async()=>{
+  assert.equal((await request('/api/payments',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status,401)
+  const cookie=cookieOf(await signIn()),headers={cookie,'content-type':'application/json'}
+  const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Lima'}).format(new Date())
+  const input={requestId:randomUUID(),patientId:999,date,kind:'advance',method:'yape',amountCents:5029,appointmentIds:[],notes:'Adelanto de prueba local'}
+  assert.equal((await request('/api/payments',{method:'POST',headers:{...headers,origin:'https://foreign.test'},body:JSON.stringify(input)})).status,403)
+  assert.equal((await request('/api/payments',{method:'POST',headers,body:JSON.stringify({...input,patientId:998})})).status,404)
+  const first=await request('/api/payments',{method:'POST',headers,body:JSON.stringify(input)})
+  assert.equal(first.status,201)
+  const saved=await first.json();assert.equal(saved.payment.amountCents,5029)
+  const retry=await request('/api/payments',{method:'POST',headers,body:JSON.stringify(input)})
+  assert.equal(retry.status,200);assert.equal((await retry.json()).payment.id,saved.payment.id)
+  assert.equal((await (await request('/api/payments',{headers:{cookie}})).json()).length,1)
+  assert.equal((await request('/api/payments',{method:'POST',headers,body:JSON.stringify({...input,amountCents:6000})})).status,409)
+  assert.equal((await request('/api/patients/999',{method:'PATCH',headers,body:JSON.stringify({version:saved.patient.version,changes:{payments:[]}})})).status,400)
+  const edited=await request('/api/patients/999',{method:'PATCH',headers,body:JSON.stringify({version:saved.patient.version,changes:{phone:'999999999'}})})
+  assert.equal(edited.status,200);assert.equal((await edited.json()).payments[0].id,saved.payment.id)
+  const appointmentDate=new Date(date+'T12:00:00Z');appointmentDate.setUTCDate(appointmentDate.getUTCDate()+7);while(appointmentDate.getUTCDay()===0)appointmentDate.setUTCDate(appointmentDate.getUTCDate()+1)
+  const appointment=await (await request('/api/appointments',{method:'POST',headers,body:JSON.stringify({patientId:999,date:appointmentDate.toISOString().slice(0,10),time:'09:00',duration:45,dentist:'Profesional de prueba',consultingRoom:'Consultorio 1',treatment:'Control',status:'programado'})})).json()
+  const session={...input,method:undefined,requestId:randomUUID(),kind:'session',appointmentIds:[appointment.id],unitAmountCents:7525,amountCents:1}
+  const paid=await request('/api/payments',{method:'POST',headers,body:JSON.stringify(session)})
+  assert.equal(paid.status,201);const payment=(await paid.json()).payment
+  assert.equal(payment.amountCents,7525);assert.equal(payment.sessions[0].treatment,'Control');assert.equal(payment.method,'not_recorded')
+  assert.equal((await request('/api/payments',{method:'POST',headers,body:JSON.stringify({...session,requestId:randomUUID()})})).status,409)
+  const other=await (await request('/api/appointments',{method:'POST',headers,body:JSON.stringify({...appointment,patientId:1,time:'10:00'})})).json()
+  assert.equal((await request('/api/payments',{method:'POST',headers,body:JSON.stringify({...session,requestId:randomUUID(),appointmentIds:[other.id]})})).status,400)
+  const manual={...input,requestId:randomUUID(),method:undefined,sessionCount:3,unitAmountCents:1029,amountCents:1}
+  const manualResponse=await request('/api/payments',{method:'POST',headers,body:JSON.stringify(manual)})
+  assert.equal(manualResponse.status,201)
+  const manualSaved=await manualResponse.json()
+  assert.equal(manualSaved.payment.amountCents,3087)
+  assert.equal(manualSaved.payment.sessionCount,3)
+  assert.deepEqual(manualSaved.payment.appointmentIds,[])
+  assert.equal((await request('/api/payments',{method:'POST',headers,body:JSON.stringify(manual)})).status,200)
+  const reloaded=await (await request('/api/payments',{headers:{cookie}})).json()
+  assert.equal(reloaded.filter(item=>item.id===manual.requestId).length,1)
+  assert.equal(reloaded.find(item=>item.id===manual.requestId).sessionCount,3)
+  assert.equal((await request('/payments',{headers:{cookie}})).status,200)
 })

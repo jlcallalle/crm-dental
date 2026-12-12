@@ -1,5 +1,7 @@
 import type { Patient } from '../../app/types/dashboard'
 import { PatientDataError, validatePatient } from './patient-validation.ts'
+import type { PaymentRecord } from '../../app/types/payment'
+import { paymentFingerprint, validateStoredPayments } from './payment-validation.ts'
 
 interface PatientRow { id: number; data_json: Record<string, unknown>; created_on: string; updated_at: string; version: number }
 interface SupabaseConfig { url: string; secretKey: string }
@@ -41,16 +43,17 @@ export function supabasePatients(config: SupabaseConfig, fetcher: typeof fetch =
     return rows[0] ? hydrate(rows[0]) : undefined
   }
   return {
-    async list() {
+    async list(includeDeleted = false) {
       const result: Patient[] = []
       for (;;) {
-        const { rows, total } = await request({ select: '*', order: 'id.desc', offset: String(result.length), limit: '1000', 'data_json->>deletedAt':'is.null' }, 'GET', undefined, true)
+        const { rows, total } = await request({ select: '*', order: 'id.desc', offset: String(result.length), limit: '1000', ...(!includeDeleted ? {'data_json->>deletedAt':'is.null'} : {}) }, 'GET', undefined, true)
         result.push(...rows.map(hydrate))
         if (!rows.length || (Number.isFinite(total) ? result.length >= total : rows.length < 1000)) return result
       }
     },
     get,
     async create(input: unknown) {
+      if(input && typeof input==='object' && Object.hasOwn(input,'payments')) throw new PatientDataError(400,'Registra los pagos desde el módulo Pagos.')
       const data = validatePatient(input)
       const { rows } = await request({ select: '*' }, 'POST', { name: data.name, birthday: data.birthday, document_type: data.documentType, document_number: data.dni, status: data.status, data_json: data })
       if (!rows[0]) throw new PatientDataError(502, 'Supabase no confirmó el registro del paciente.')
@@ -68,7 +71,29 @@ export function supabasePatients(config: SupabaseConfig, fetcher: typeof fetch =
       if (!rows[0]) throw new PatientDataError(409,'El paciente cambió durante la operación. Actualiza el listado.')
       return hydrate(rows[0])
     },
+    async appendPayment(id:number,payment:PaymentRecord) {
+      validateStoredPayments([payment])
+      const current=await get(id)
+      if(!current) throw new PatientDataError(404,'Paciente no encontrado.')
+      const existing=current.payments?.find(item=>item.id===payment.id)
+      if(existing) {
+        if(paymentFingerprint(existing)!==paymentFingerprint(payment)) throw new PatientDataError(409,'Ese identificador ya corresponde a un pago distinto. Actualiza el formulario.')
+        return current
+      }
+      if((current.payments??[]).some(previous=>previous.appointmentIds.some(appointmentId=>payment.appointmentIds.includes(appointmentId)))) throw new PatientDataError(409,'Una de las citas seleccionadas ya tiene un pago registrado. Actualiza los pagos.')
+      const data=validatePatient({...current,payments:[...(current.payments??[]),payment]})
+      if(JSON.stringify(data).length>2500000) throw new PatientDataError(413,'La ficha alcanzó el tamaño máximo para nuevos pagos. Contacta al administrador.')
+      const {rows}=await request({id:`eq.${id}`,version:`eq.${current.version}`,select:'*'},'PATCH',{data_json:data,version:current.version!+1})
+      if(!rows[0]) {
+        const latest=await get(id)
+        const committed=latest?.payments?.find(item=>item.id===payment.id)
+        if(latest&&committed&&paymentFingerprint(committed)===paymentFingerprint(payment)) return latest
+        throw new PatientDataError(409,'La ficha cambió durante el registro. Actualiza e intenta nuevamente; el pago no se duplicará.')
+      }
+      return hydrate(rows[0])
+    },
     async update(id: number, changes: Partial<Patient>, version: number) {
+      if(Object.hasOwn(changes,'payments')) throw new PatientDataError(400,'Los pagos se gestionan exclusivamente desde el módulo Pagos.')
       const current = await get(id)
       if (!current) throw new PatientDataError(404, 'Paciente no encontrado.')
       if (current.version !== version) throw new PatientDataError(409, 'El paciente cambió en otra sesión. Recarga antes de guardar.')

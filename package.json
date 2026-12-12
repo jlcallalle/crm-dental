@@ -14,6 +14,7 @@
     "test:dni": "node --test tests/dni.test.mjs",
     "test:patient-sessions": "node --test tests/patient-sessions.test.mjs",
     "test:calendar": "node --test tests/calendar.test.mjs",
+    "test:payments": "node --test tests/payments.test.mjs",
     "test:appointments": "node --test tests/appointments.test.mjs",
     "test:services": "node --test tests/services.test.mjs",
     "test:supabase": "node --test tests/supabase-patients.test.mjs",

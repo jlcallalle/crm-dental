@@ -27,6 +27,7 @@ const currentUser = useCurrentUser()
           </ul>
         </li>
         <li><NuxtLink to="/services" class="waves-effect" aria-label="Servicios" @click="$emit('navigate')"><i class="bx bx-list-check" aria-hidden="true" /><span>Servicios</span></NuxtLink></li>
+        <li><NuxtLink to="/payments" class="waves-effect" aria-label="Pagos" @click="$emit('navigate')"><i class="bx bx-wallet" aria-hidden="true" /><span>Pagos</span></NuxtLink></li>
         <li v-if="currentUser?.role === 'admin'"><NuxtLink to="/users" class="waves-effect" @click="$emit('navigate')"><i class="bx bx-group" aria-hidden="true" /><span>Usuarios</span></NuxtLink></li>
       </ul>
       <div class="sidebar-caption"><i class="mdi mdi-tooth-outline" aria-hidden="true" /><span>Todo para cuidar<br />más sonrisas.</span></div>
